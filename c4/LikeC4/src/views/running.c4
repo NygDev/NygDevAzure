@@ -131,11 +131,11 @@ views {
       started the flow.
     '
 
-    user -> integrations 'Opens /integrations/whoop/authorize (function key)'
+    user -> integrations 'Opens /api/whoop/authorize (function key)'
     integrations -> keyvault 'Reads whoop-clientsecret, to sign the state with'
     integrations -> user '302 to the WHOOP consent screen (client id, scopes, signed state)'
     user -> whoop 'Signs in and grants the scopes'
-    whoop -> user '302 back to /integrations/whoop/callback with a code'
+    whoop -> user '302 back to /api/whoop/callback with a code'
     user -> integrations 'The browser follows the redirect (anonymous; the state is the gate)'
     integrations -> whoop 'Exchanges the code (authorization_code grant, client secret)'
     whoop -> integrations 'Access token, and the first refresh token'

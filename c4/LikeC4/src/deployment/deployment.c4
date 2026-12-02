@@ -35,8 +35,9 @@ deployment {
             512 MB instances, max 1. Runs as id-nygdev-api. CORS allows gym
             and gymbro, each under its custom domain and its default hostname.
             Easy Auth enforces GymLog tokens: require_authentication with
-            Return401 and no exempt paths, which is what moving the anonymous
-            callers off this app bought.
+            Return401, which is what moving the anonymous callers off this app
+            bought. /api/health alone is excluded, a warm-up ping that reads
+            nothing.
           '
         }
       }
@@ -118,6 +119,11 @@ deployment {
         webGymbro = instanceOf gymbro
       }
 
+      houseSite = static-site 'nygdevhouse' {
+        description 'Serves the default azurestaticapps.net hostname; no custom domain yet'
+        webHouse = instanceOf house
+      }
+
       // The account itself is read by terraform, not owned by it; only the
       // `data` container below is managed here.
       cdnStorage = blob-storage 'nygdevcdn' {
@@ -191,6 +197,7 @@ deployment {
   internet.browser -> azure.rgWeb.runDash 'HTTPS to run.nygard.dev'
   internet.browser -> azure.rgWeb.gymSite 'HTTPS to gym.nygard.dev'
   internet.browser -> azure.rgWeb.gymbroSite 'HTTPS to gymbro.nygard.dev'
+  internet.browser -> azure.rgWeb.houseSite 'HTTPS to the shared link'
   internet.browser -> azure.rgNetwork.pip 'HTTPS to rpg.nygard.dev'
 
   // The anonymous reads off the `data` container are not declared here. They

@@ -3,7 +3,7 @@
 //
 // One convention, used throughout: a Static Web App element stands for the page
 // it serves, and an edge drawn from it is a fetch the visitor browser makes.
-// All four sites are on the free SKU, which has no linked backend and no
+// All five sites are on the free SKU, which has no linked backend and no
 // proxying, so nothing ever runs server-side behind them — every such edge is
 // cross-origin from the browser, and the label says so.
 model {
@@ -83,6 +83,21 @@ model {
     '
   }
 
+  house = static-web-app 'House model' {
+    technology 'Azure Static Web App — Free SKU, westeurope'
+    description '
+      nygdevhouse — a 3D model of the house, shared by link. No custom domain
+      yet, so it answers on its default azurestaticapps.net hostname, and it
+      asks search engines not to index it.
+
+      The only site whose content lives in this repository. house/ is one
+      self-contained index.html and a .glb, written by the house-twin build
+      tools and committed; the build runs locally because its inputs are
+      photos and drawings kept out of a public repository. No API, no
+      sign-in, no data: the page pulls three.js from a public CDN and draws.
+    '
+  }
+
   rpg = virtual-machine 'RPG Server' {
     technology 'Azure Linux VM — Standard_B2s, Ubuntu 26.04 LTS minimal'
     description '
@@ -119,17 +134,23 @@ model {
     technology '.NET 10 isolated — Flex Consumption'
     description '
       func-nygdev-api. The training log and nothing else since the split:
-      blocks, sessions, sets and saved day templates, read and written a tap
-      at a time by the two gym front ends. Runs as id-nygdev-api, which is how
-      it reaches Cosmos without holding a key or a connection string.
+      blocks, sessions, sets and saved day templates, plus the exercises,
+      favourites and profile each person keeps, read and written a tap at a
+      time by the two gym front ends. Runs as id-nygdev-api, which is how it
+      reaches Cosmos without holding a key or a connection string.
 
       It used to carry the WHOOP sync and the dashboard build as well, and
       losing them is what let Easy Auth be enforced here. Those two can
       present no token — WHOOP redirects a browser to a callback, the manual
-      triggers hold a function key — so while they shared this app the platform gate
-      had to stay off and every gym route refused unauthenticated callers for
-      itself. They are on Integrations now, and the gate is on:
-      require_authentication with Return401, no exempt paths.
+      triggers hold a function key — so while they shared this app the
+      platform gate had to stay off and every gym route refused
+      unauthenticated callers for itself. They are on Integrations now, and
+      the gate is on: require_authentication with Return401.
+
+      One path is exempt, /api/health, and it reaches no data. The app scales
+      to zero, so the page pings it on load to wake an instance while MSAL is
+      still producing a token; answering that with a 204 rather than a 401
+      keeps the failures in Application Insights real.
 
       The route-level check stays regardless, because the two answer different
       questions. The gate establishes that a token was valid. The check
@@ -201,7 +222,7 @@ model {
   }
 
   azadmin = function-app 'Admin Automation' {
-    technology 'PowerShell 7.4 — Flex Consumption'
+    technology 'PowerShell 7.6 — Flex Consumption'
     description 'func-nygdev-azadmin. Sets Cache-Control on Foundry media blobs, on demand and on blob-created events.'
   }
 
@@ -242,9 +263,11 @@ model {
       hand from the WHOOP developer dashboard, and whoop-token.
 
       The second is not configuration. WHOOP rotates the refresh token on
-      every use and the API writes the replacement straight back, so this is
-      where that state lives between calls — which is why the identity holds
-      Secrets Officer here rather than a reader role.
+      every use and the Integrations app writes the replacement straight
+      back, so this is where that state lives between calls — which is why
+      id-nygdev-integrations holds Secrets Officer here rather than a reader
+      role. id-nygdev-api still holds the same role from before the split;
+      nothing on that app reads the vault now, and it is due to be revoked.
 
       Terraform Apply also reads HomeIP from here at run time, and the
       nygdev-ed25519 SSH public key sits beside it as its own resource.
@@ -378,6 +401,12 @@ model {
 
   azadmin -> cdn.foundryMedia 'Sets Cache-Control on blobs' #managed-identity
   cdn.foundryMedia -> azadmin 'Blob-created events (Event Grid)'
+
+  // =======================================================================
+  // Journey 5 — the house model
+  // =======================================================================
+
+  user -> house 'Opens the shared link to the house model'
 
   // =======================================================================
   // Journey 4 — gym.nygard.dev and gymbro.nygard.dev
