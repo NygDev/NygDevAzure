@@ -34,7 +34,7 @@ model {
 
       srcIntegrations = source-files 'integrationsfunctionapp/**' {
         technology 'C# / .NET 10 isolated worker'
-        description 'The WHOOP endpoints, the two timers, the running dashboard build and the GPS upload'
+        description 'The WHOOP endpoints, the two timers, and the running dashboard build'
       }
 
       // Not code, and not deployed by a code pipeline: two JSON files that

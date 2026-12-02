@@ -94,7 +94,7 @@ internal static class GymEndpoint
                     + "names which.",
                 HttpStatusCode.TooManyRequests =>
                     "The account is throttling and the SDK's retries did not outlast it. db is "
-                    + "provisioned at 1000 RU/s shared across primary, gps and gym.",
+                    + "autoscaled to at most 1000 RU/s, shared by primary and gym.",
                 _ => "The container is db/gym on nygdev-cosmos-db.",
             };
 

@@ -76,7 +76,7 @@ deployment {
     rgDb = resource-group 'rg-nygdev-db' {
       cosmosDb = instanceOf cosmos {
         title 'nygdev-cosmos-db'
-        description 'GlobalDocumentDB, free tier, local auth disabled, Session consistency — db / primary, gym and gps'
+        description 'GlobalDocumentDB, free tier, local auth disabled, Session consistency, autoscale max 1000 RU/s — db / primary and gym'
       }
 
       // Nothing in the logical model talks to it, which is why it is only
@@ -212,7 +212,7 @@ deployment {
 
   azure.rgConsumption.aspDotnet.apiApp -> azure.rgDb.cosmosDb 'HTTPS/443, gateway mode, Entra token for id-nygdev-api — scoped to db/gym alone'
 
-  azure.rgConsumption.aspIntegrations.integrationsApp -> azure.rgDb.cosmosDb 'HTTPS/443, gateway mode, Entra token for id-nygdev-integrations — one grant each on db/primary and db/gps, and none on db/gym'
+  azure.rgConsumption.aspIntegrations.integrationsApp -> azure.rgDb.cosmosDb 'HTTPS/443, gateway mode, Entra token for id-nygdev-integrations — one grant on db/primary, and none on db/gym'
   azure.rgConsumption.aspIntegrations.integrationsApp -> azure.rgSecurity.kv 'HTTPS/443, Entra token for id-nygdev-integrations'
   azure.rgConsumption.aspIntegrations.integrationsApp -> azure.rgWeb.cdnStorage.dataContainer 'Publishes marathonprep.json as id-nygdev-integrations'
   azure.rgConsumption.aspIntegrations.integrationsApp -> internet.whoopApi 'OAuth token grants and v2 reads'

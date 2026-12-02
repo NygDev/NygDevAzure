@@ -28,9 +28,8 @@ resource "azurerm_cosmosdb_account" "db" {
   # a read, unlike Bounded Staleness or Strong which are roughly double, and no
   # change to latency or availability with one region to be consistent across.
   #
-  # It applies to `primary` and `gps` too, harmlessly: the WHOOP sync reads its
-  # own cursors back, which is exactly the read this strengthens, and nothing
-  # reads the GPS spool at all.
+  # It applies to `primary` too, harmlessly: the WHOOP sync reads its own
+  # cursors back, which is exactly the read this strengthens.
   #
   # The app is still written not to need it — the client holds the state it
   # just wrote and the UI works off local state and deltas. This is what keeps
@@ -51,7 +50,16 @@ resource "azurerm_cosmosdb_sql_database" "db" {
   name                = "db"
   resource_group_name = azurerm_resource_group.databases.name
   account_name        = azurerm_cosmosdb_account.db.name
-  throughput          = 1000
+
+  # Autoscale, 100–1000 RU/s shared by every container in db. 1000 is the
+  # lowest max Cosmos allows and fits the account's total_throughput_limit.
+  #
+  # Switched from manual 1000 RU/s in the portal first: the provider does not
+  # migrate between manual and autoscale itself, and a plan that wants to
+  # replace this resource would take every container with it.
+  autoscale_settings {
+    max_throughput = 1000
+  }
 }
 
 # Partitioned on /type: a document says what it is, and that is also what
@@ -129,7 +137,7 @@ resource "azurerm_cosmosdb_sql_container" "primary" {
 # token. That is the whole tenancy boundary — a caller who could name their own
 # partition key could read anyone's training log — which is why the app takes
 # it from the X-MS-CLIENT-PRINCIPAL headers Easy Auth populates and never from
-# a request body. It is also ForceNew, as on primary and gps: editing it
+# a request body. It is also ForceNew, as on primary: editing it
 # destroys and recreates the container with everything in it.
 resource "azurerm_cosmosdb_sql_container" "gym" {
   name                  = "gym"
@@ -193,73 +201,13 @@ resource "azurerm_cosmosdb_sql_container" "gym" {
     }
 
     # Cosmos writes this into the policy whether or not it is asked to, the
-    # same as on primary and gps. Declaring it is what keeps `terraform plan`
+    # same as on primary. Declaring it is what keeps `terraform plan`
     # from reporting the same drift on every run.
     excluded_path {
       path = "/\"_etag\"/?"
     }
   }
 }
-
-# The phone's location spool, off db/primary and on its own. Partitioned on
-# /sender: a document says which device uploaded it, and that is what Cosmos
-# routes on, so a second device lands beside this one rather than interleaved
-# with it. Written by GpsFixStore in the integrations app, which reaches it
-# under integrations_cosmos_gps in terraform/consumption.tf — one of the two
-# container-scoped grants that identity holds.
-#
-# partition_key_paths is ForceNew, as on primary: editing it destroys and
-# recreates the container with everything in it.
-resource "azurerm_cosmosdb_sql_container" "gps" {
-  name                  = "gps"
-  resource_group_name   = azurerm_resource_group.databases.name
-  account_name          = azurerm_cosmosdb_account.db.name
-  database_name         = azurerm_cosmosdb_sql_database.db.name
-  partition_key_paths   = ["/sender"]
-  partition_key_version = 2
-
-  # Three days, in seconds, and then Cosmos drops the document itself.
-  #
-  # It counts from each document's _ts — when the segment was last written,
-  # not when the fixes inside it were recorded — so an upload that upserts
-  # over an existing segment starts its three days again, and a segment full
-  # of a week-old backlog still gets three days from the day it arrived. The
-  # expiry costs no RU from the provisioned throughput.
-  #
-  # A rolling window rather than an archive, which is what the container is
-  # for: nothing reads these yet, the phone keeps its own spool, and anything
-  # worth keeping past three days should be read out and stored somewhere that
-  # is not a hot container on a 1000 RU/s account.
-  default_ttl = 259200
-
-  # Consistent with every path excluded, which reads as a contradiction and is
-  # not: TTL requires indexing, and Cosmos refuses default_ttl outright on a
-  # container whose indexing mode is none (and refuses mode none on a container
-  # with TTL set). This is the shape the TTL documentation gives for exactly
-  # this case — consistent, no included paths, /* excluded — and what it costs
-  # over the mode none this container had is the id and _ts indexes, which
-  # Cosmos maintains under consistent mode whatever the policy says.
-  #
-  # So nothing here is indexed for the sake of a query. There are none: the
-  # writes are upserts by id and partition key, and a read of a segment is a
-  # point read. A query that needs an index is what adds an included path, as
-  # on primary.
-  indexing_policy {
-    indexing_mode = "consistent"
-
-    excluded_path {
-      path = "/*"
-    }
-
-    # Cosmos writes this into the policy whether or not it is asked to, the
-    # same as on primary. Declaring it is what keeps `terraform plan` from
-    # reporting the same drift on every run.
-    excluded_path {
-      path = "/\"_etag\"/?"
-    }
-  }
-}
-
 
 resource "azurerm_cosmosdb_sql_role_assignment" "my_user" {
   resource_group_name = azurerm_resource_group.databases.name

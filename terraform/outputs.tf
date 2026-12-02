@@ -108,11 +108,7 @@ output "gymlog_spa_redirect_uri" {
 }
 
 output "integrations_function_app_hostname" {
-  description = "Default hostname of the integrations function app: WHOOP, the phone's GPS spool and the running dashboard since the split. No CORS list and no Easy Auth, because nothing that calls it is a browser holding a token — the WHOOP callback is a top-level redirect and the rest carry function keys."
+  description = "Default hostname of the integrations function app: WHOOP and the running dashboard since the split. No CORS list and no Easy Auth, because nothing that calls it is a browser holding a token — the WHOOP callback is a top-level redirect and the rest carry function keys."
   value       = azurerm_function_app_flex_consumption.integrations.default_hostname
 }
 
-output "integrations_gps_endpoint" {
-  description = "Where the phone's location spool posts. Needs ?code=<function key> appended — the endpoint is at Function auth level, and keys are per app, so this wants one minted on func-nygdev-integrations rather than the key the phone held before the split."
-  value       = "https://${azurerm_function_app_flex_consumption.integrations.default_hostname}/api/gps/locations"
-}

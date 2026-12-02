@@ -125,8 +125,8 @@ model {
 
       It used to carry the WHOOP sync and the dashboard build as well, and
       losing them is what let Easy Auth be enforced here. Those two can
-      present no token — WHOOP redirects a browser to a callback, the phone
-      holds a function key — so while they shared this app the platform gate
+      present no token — WHOOP redirects a browser to a callback, the manual
+      triggers hold a function key — so while they shared this app the platform gate
       had to stay off and every gym route refused unauthenticated callers for
       itself. They are on Integrations now, and the gate is on:
       require_authentication with Return401, no exempt paths.
@@ -156,9 +156,7 @@ model {
 
       Two jobs on schedules a quarter of an hour apart, drawn apart on
       purpose: one talks to WHOOP, the other to Cosmos and blob storage, so
-      neither failure is reported as the other. Beside them sits the phone
-      location spool — /api/gps/locations, a push rather than a schedule,
-      writing db/gps.
+      neither failure is reported as the other.
 
       No Easy Auth here, and that is the point of the app rather than an
       omission. The WHOOP callback has to be reachable by WHOOP, and the rest
@@ -208,23 +206,22 @@ model {
   }
 
   cosmos = cosmos-db 'Cosmos DB' {
-    technology 'Azure Cosmos DB (NoSQL) — free tier'
+    technology 'Azure Cosmos DB (NoSQL) — free tier, autoscale to 1000 RU/s'
     description '
-      nygdev-cosmos-db / db, one account holding three containers that share
+      nygdev-cosmos-db / db, one account holding two containers that share
       nothing but the throughput. Local auth is off, so Entra role assignments
       are the only way in, and each is scoped to a single container rather than
       to the account: id-nygdev-api reaches `gym` alone, id-nygdev-integrations
-      reaches `primary` and `gps`. So neither app can read what the other
+      reaches `primary`. So neither app can read what the other
       writes, which matters most in one direction — `gym` is partitioned per
       user and is the tenancy boundary.
 
       `primary` is the WHOOP store, partitioned on /type. `gym` is the
       training log, partitioned on /objectId — the signed-in caller, which is
       what makes the partition key the tenancy boundary rather than a routing
-      detail. `gps` is the phone location spool on /sender, with a three-day
-      TTL.
+      detail.
 
-      All three are indexed opt-in, /* excluded and only what is filtered on
+      Both are indexed opt-in, /* excluded and only what is filtered on
       included: /sport_name and /score_state on primary, for the dashboard
       build reading scored runs; /type and /mesoId on gym, for History and the
       block map. Excluding is doing the most work on gym, where the sets are

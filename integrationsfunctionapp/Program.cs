@@ -1,5 +1,4 @@
-// The integrations half of the API: WHOOP, the GPS spool and the running
-// dashboard, on func-nygdev-integrations. The namespaces still say
+// The integrations half of the API: WHOOP and the running dashboard, on func-nygdev-integrations. The namespaces still say
 // ApiFunctionApp because this code was split out of that app rather than
 // written here.
 //
@@ -9,11 +8,10 @@
 // The gym logger stays on func-nygdev-api. That is the point of the split
 // rather than an accident of which half was easier to move: everything here
 // authenticates as something other than an Entra user — WHOOP redirects a
-// browser to the callback, the phone holds a function key — so Easy Auth
+// browser to the callback, the manual triggers hold a function key — so Easy Auth
 // cannot be required in front of it, while the api app has nothing anonymous
 // left (bar a data-free health ping) and runs with the platform gate on.
 
-using ApiFunctionApp.Gps;
 using ApiFunctionApp.Running;
 using ApiFunctionApp.Whoop;
 using Azure.Core;
@@ -109,16 +107,11 @@ builder.Services.AddSingleton(provider =>
     return new CosmosClient(endpoint, provider.GetRequiredService<TokenCredential>(), options);
 });
 
-// The container everything but the GPS spool uses, resolved once. GetContainer
+// The container every store here uses, resolved once. GetContainer
 // builds a fresh proxy on every call and a backfill would ask for one per
 // record written, so the names live here — the single place that knows them —
-// rather than in each store that needs one. Both are fixed by terraform, in
+// rather than in each store that needs one. Fixed by terraform, in
 // terraform/db.tf.
-//
-// Registered unkeyed because it is what every store but GpsFixStore takes.
-// db/gps is handed to that one by hand further down instead of being
-// registered as a second Container, which would leave two registrations of one
-// type to be told apart by resolution order.
 builder.Services.AddSingleton(provider =>
     provider.GetRequiredService<CosmosClient>().GetContainer("db", "primary"));
 
@@ -142,24 +135,6 @@ builder.Services.AddSingleton<WhoopSecretStore>();
 // app settings, so unlike the client below they are safe to construct eagerly.
 builder.Services.AddSingleton<WhoopStore>();
 builder.Services.AddSingleton<WhoopSyncRunner>();
-
-// ---------------------------------------------------------------------------
-// GPS
-//
-// The phone's location spool, written into db/gps — a container of its own,
-// partitioned on /sender, rather than a partition of db/primary. Nothing but
-// the Cosmos container behind it, so there is no configuration to be missing
-// and nothing to defer — see the endpoint, GpsLocations, for the upload
-// contract it is holding up.
-//
-// Constructed with the container named here rather than injected, because this
-// is the one store in the app that does not write to db/primary. Both
-// containers are terraform's, in terraform/db.tf, and each has its own
-// data-plane grant in terraform/consumption.tf — this app's identity is scoped
-// to those two by name and cannot reach db/gym.
-// ---------------------------------------------------------------------------
-builder.Services.AddSingleton(provider => new GpsFixStore(
-    provider.GetRequiredService<CosmosClient>().GetContainer("db", "gps")));
 
 // ---------------------------------------------------------------------------
 // Running analytics

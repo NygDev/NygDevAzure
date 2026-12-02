@@ -160,11 +160,11 @@ resource "azurerm_user_assigned_identity" "api" {
 
 # The API app — .NET 10 isolated on Flex Consumption. The gym logger, and
 # since the split nothing else: it reads and writes one user's training block
-# in nygdev-cosmos-db / db / gym. WHOOP, the phone's GPS spool and the running
+# in nygdev-cosmos-db / db / gym. WHOOP and the running
 # dashboard moved to func-nygdev-integrations further down.
 #
 # Its Cosmos access is granted by the role assignment below, scoped to db/gym
-# and nothing else — so the identity cannot reach db/primary or db/gps even
+# and nothing else — so the identity cannot reach db/primary even
 # though they sit in the same account.
 #
 # Every endpoint is at Anonymous auth level on purpose — a browser front end
@@ -292,9 +292,9 @@ resource "azurerm_function_app_flex_consumption" "api" {
   #
   # Enforced, finally — which is what the split was for. This ran with
   # require_authentication = false for as long as the WHOOP callback, the
-  # phone's GPS upload and the dashboard trigger shared the app: none of them
-  # can present a token, so the gate would have shut the door on them in the
-  # same instant. Moving them to func-nygdev-integrations left nothing that
+  # phone's GPS upload (since retired) and the dashboard trigger shared the
+  # app: none of them can present a token, so the gate would have shut the
+  # door on them in the same instant. Moving them to func-nygdev-integrations left nothing that
   # needs a token-less caller to reach data.
   #
   # One path is exempt, and it reaches no data: /api/health, the gym front
@@ -510,20 +510,20 @@ resource "azurerm_role_assignment" "api_cdn_data" {
 # ---------------------------------------------------------------------------
 # The integrations app — the other half of what was func-nygdev-api.
 #
-# WHOOP, the phone's GPS spool and the running dashboard, split off from
+# WHOOP and the running dashboard, split off from
 # func-nygdev-api so the two halves stop having to share one answer to "must a
 # caller be signed in".
 #
 # Sharing that answer was the whole problem. Easy Auth on the api app ran with
 # require_authentication = false because the WHOOP callback has to be reachable
-# by WHOOP, and the GPS upload by a phone holding a function key — so the
+# by WHOOP, and the GPS upload (since retired) by a phone holding a key — so the
 # platform gate could not be turned on for the gym endpoints without shutting
 # the door on both in the same instant. With those callers here, that app has
 # no anonymous caller that needs data and its gate is on. Its one exempt path
 # is /api/health, a warm-up ping that reads nothing; see the auth block above.
 #
 # The code has moved and so have the callers: the WHOOP developer dashboard's
-# redirect URL and the phone's GPS upload URL both name this app now, and
+# redirect URL names this app now, and
 # deploy-integrations-function-app.yml publishes to it. Key Vault Secrets
 # Officer for id-nygdev-integrations was granted out of band — see the note at
 # the end of this block for the command and why it is not a resource here.
@@ -573,7 +573,7 @@ resource "azurerm_user_assigned_identity" "integrations" {
   tags                = local.common_tags
 }
 
-# WHOOP, GPS and the running dashboard. .NET 10 isolated on Flex Consumption,
+# WHOOP and the running dashboard. .NET 10 isolated on Flex Consumption,
 # same as the app it was split from — the code is the same code, so the runtime
 # has to be.
 #
@@ -584,7 +584,7 @@ resource "azurerm_user_assigned_identity" "integrations" {
 # Auth knows nothing about function keys, so turning it on here would 401 them
 # all before the host ever checked one.
 #
-# No CORS block either. Nothing here is called from a browser by XHR: the phone posts to /api/gps/locations directly, the WHOOP callback is a
+# No CORS block either. Nothing here is called from a browser by XHR: the WHOOP callback is a
 # top-level navigation, and run.nygard.dev reads the dashboard as a blob off
 # the CDN rather than through the function. A cors block would be a list of
 # origins that never send a preflight.
@@ -606,8 +606,7 @@ resource "azurerm_function_app_flex_consumption" "integrations" {
   # grant of GB-s and executions applies only while an app has no always-ready
   # instances — always-ready billing has no free grants at all — and nothing
   # here is latency-sensitive enough to buy warm instances for. The WHOOP sync
-  # and the dashboard build run on timers, and the phone's upload is a spool
-  # that resends.
+  # and the dashboard build run on timers.
   instance_memory_in_mb  = 512
   maximum_instance_count = 1
 
@@ -665,35 +664,16 @@ resource "azurerm_function_app_flex_consumption" "integrations" {
   }
 }
 
-# Cosmos data-plane read/write for the integrations app: one assignment per
-# container it writes, on the same reasoning as api_cosmos above. This was a
-# single account-scoped grant, which meant this identity could read db/gym —
-# every user's training log — to run a WHOOP sync. Nothing here has ever had
-# code for that container.
-#
-# Two resources rather than one because the scope is a single path and this app
-# genuinely writes two containers: db/primary for the WHOOP collections and the
-# running workouts built from them, db/gps for the phone's location spool.
-#
-# No create_before_destroy on these, unlike api_cosmos. Replacing one resource
-# with two is not a replacement terraform can overlap — the old address is
-# going away — so there is a window, and it is cheap here in a way it is not
-# there: a WHOOP sync runs again on its timer and the phone keeps its spool and
-# resends.
+# Cosmos data-plane read/write for the integrations app, scoped to db/primary
+# on the same reasoning as api_cosmos above. This was a single account-scoped
+# grant, which meant this identity could read db/gym — every user's training
+# log — to run a WHOOP sync. Nothing here has ever had code for that container.
 resource "azurerm_cosmosdb_sql_role_assignment" "integrations_cosmos_primary" {
   resource_group_name = azurerm_resource_group.databases.name
   account_name        = azurerm_cosmosdb_account.db.name
   role_definition_id  = "${azurerm_cosmosdb_account.db.id}/sqlRoleDefinitions/00000000-0000-0000-0000-000000000002"
   principal_id        = azurerm_user_assigned_identity.integrations.principal_id
   scope               = "${azurerm_cosmosdb_account.db.id}/dbs/${azurerm_cosmosdb_sql_database.db.name}/colls/${azurerm_cosmosdb_sql_container.primary.name}"
-}
-
-resource "azurerm_cosmosdb_sql_role_assignment" "integrations_cosmos_gps" {
-  resource_group_name = azurerm_resource_group.databases.name
-  account_name        = azurerm_cosmosdb_account.db.name
-  role_definition_id  = "${azurerm_cosmosdb_account.db.id}/sqlRoleDefinitions/00000000-0000-0000-0000-000000000002"
-  principal_id        = azurerm_user_assigned_identity.integrations.principal_id
-  scope               = "${azurerm_cosmosdb_account.db.id}/dbs/${azurerm_cosmosdb_sql_database.db.name}/colls/${azurerm_cosmosdb_sql_container.gps.name}"
 }
 
 # Write access on the CDN data container, for the dashboard blob the running
