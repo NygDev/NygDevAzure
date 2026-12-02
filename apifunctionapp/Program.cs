@@ -91,8 +91,8 @@ builder.Services.AddSingleton(provider =>
 });
 
 // ---------------------------------------------------------------------------
-// Gym logger — the whole of this app, since WHOOP, the GPS spool and the
-// running dashboard moved to func-nygdev-integrations.
+// Gym logger — the whole of this app, since WHOOP and the running dashboard
+// moved to func-nygdev-integrations.
 //
 // db/gym holds one user's training block, sessions and sets, partitioned on
 // /objectId — the caller's Entra object id off the token Easy Auth validated.
@@ -100,14 +100,13 @@ builder.Services.AddSingleton(provider =>
 // Handed its container explicitly rather than through an unkeyed Container
 // registration. There is only one store left to serve, so a registration would
 // work, but naming the container at the one place that uses it is what keeps
-// db/primary and db/gps — still in this account, no longer this app's — from
+// db/primary — still in this account, no longer this app's — from
 // being one resolution-order mistake away.
 //
 // Nothing to configure and nothing to defer. Both the container and the
 // data-plane role assignment that reaches it are terraform's, in
 // terraform/db.tf and terraform/consumption.tf — and that grant names this
-// container, so the identity cannot reach db/primary or db/gps even by
-// mistake.
+// container, so the identity cannot reach db/primary even by mistake.
 // ---------------------------------------------------------------------------
 builder.Services.AddSingleton(provider => new GymStore(
     provider.GetRequiredService<CosmosClient>().GetContainer("db", "gym")));

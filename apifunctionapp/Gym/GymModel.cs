@@ -14,8 +14,7 @@ namespace ApiFunctionApp.Gym;
 ///
 /// Entries and sets are not documents. Cosmos charges a floor of roughly 5 RU
 /// for any write regardless of size, so a set on a document of its own would
-/// cost about what the whole session costs — the same arithmetic that packs GPS
-/// fixes into segments. A set is never read except as part of its session, and
+/// cost about what the whole session costs. A set is never read except as part of its session, and
 /// the aggregate is bounded: eight exercises of five sets is around 2 KB,
 /// three orders of magnitude under the 2 MB item ceiling.
 /// </summary>
@@ -989,8 +988,8 @@ internal static class GymDocument
 
     /// <summary>
     /// A field that is allowed to be absent or a literal null — RPE is the only
-    /// one. Absent and null mean the same thing here, unlike on a GPS fix,
-    /// because a set written before RPE was optional simply has no key.
+    /// one. Absent and null mean the same thing here, because a set written
+    /// before RPE was optional simply has no key.
     /// </summary>
     public static double? OptionalDouble(JsonElement document, string name) =>
         document.TryGetProperty(name, out var property) && property.ValueKind == JsonValueKind.Number

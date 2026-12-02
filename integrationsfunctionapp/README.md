@@ -1,6 +1,6 @@
 # The integrations app
 
-WHOOP, the phone's GPS spool and the running dashboard, on
+WHOOP and the running dashboard, on
 `func-nygdev-integrations`. This code used to live on `func-nygdev-api` and
 moved here whole; the api app now holds the gym logger and nothing else.
 
@@ -8,8 +8,8 @@ moved here whole; the api app now holds the gym logger and nothing else.
 
 `func-nygdev-api` used to serve two kinds of caller that want opposite things
 from the platform. The gym logger is a browser holding an Entra token. WHOOP's
-callback, the phone's GPS upload and the manual dashboard trigger hold either
-nothing or a function key — none of them can present a token, and Easy Auth
+callback, the phone's GPS upload (since retired) and the manual dashboard
+trigger hold either nothing or a function key — none of them can present a token, and Easy Auth
 knows nothing about function keys, so requiring authentication in front of them
 would answer 401 before the host checked a single key.
 
@@ -22,8 +22,8 @@ path is `/api/health`, a warm-up ping that reads no data.
 
 ## What this app holds
 
-WHOOP (the OAuth flow, a status check, the sync and its timer), the phone's GPS
-spool, and the running dashboard with its own timer. `Program.cs` is the only
+WHOOP (the OAuth flow, a status check, the sync and its timer) and the running
+dashboard with its own timer. `Program.cs` is the only
 file that was written rather than moved: the same registrations as the api app
 had, minus the gym logger's.
 
@@ -32,8 +32,8 @@ this app is a browser holding a token — the WHOOP callback is a top-level
 redirect, the rest carry function keys, and `run.nygard.dev` reads the
 dashboard off the CDN rather than through a function.
 
-Its identity, `id-nygdev-integrations`, holds read/write on `db/primary` and
-`db/gps` only, write on the CDN `data` container, and Key Vault Secrets Officer
+Its identity, `id-nygdev-integrations`, holds read/write on `db/primary`
+only, write on the CDN `data` container, and Key Vault Secrets Officer
 on the vault — the last granted out of band, for the reason given at the end of
 `terraform/consumption.tf`.
 

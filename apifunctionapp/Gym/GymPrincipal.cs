@@ -25,7 +25,7 @@ namespace ApiFunctionApp.Gym;
 ///
 /// The gate is in code as well as in the platform, and for most of this app's
 /// life it was the only one. Easy Auth ran with require_authentication = false
-/// because the WHOOP callback, the GPS upload and the dashboard timer shared
+/// because the WHOOP callback, a GPS upload and the dashboard timer shared
 /// this app and could present no token: turning the platform gate on would
 /// have shut the door on them in the same instant. Under AllowAnonymous an
 /// unauthenticated request arrives here with no principal rather than being
