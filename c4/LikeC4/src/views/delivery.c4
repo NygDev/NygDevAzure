@@ -8,10 +8,12 @@ views {
       triggers, the identity every one of them authenticates through, and
       what it is then allowed to reach.
 
-      Three of the four run on a push to master under a path filter, so
-      editing the matching directory is the whole deploy act. Terraform
-      Apply does not; it is dispatched by hand, because it is the one that
-      can destroy and rebuild a virtual machine.
+      Every deploy runs on a push to master under a path filter, so editing
+      the matching directory is the whole deploy act. Terraform Apply does
+      not; it is dispatched by hand, because it is the one that can destroy
+      and rebuild a virtual machine. PR build sits before all of them: it
+      checks a pull request before merging deploys it, and merges
+      the minor and patch bumps Dependabot opens on its own.
 
       Two paths feed it, which is the answer to a question this page gets
       asked. The gym exercise library and the built-in day templates are
@@ -43,6 +45,7 @@ views {
       api,
       integrations,
       azadmin,
+      house,
       cdn,
       cdn.webSite
 
@@ -51,6 +54,7 @@ views {
       azurerm -> api,                   // what an apply builds — see the journey views
       azurerm -> integrations,
       azurerm -> azadmin,
+      azurerm -> house,
       azurerm -> cdn,
       azurerm -> keyvault,
       integrations -> keyvault,         // runtime, not delivery — see `running`
@@ -59,7 +63,7 @@ views {
 
     autoLayout LeftRight 170 100
 
-    style azurerm, tfstate, keyvault, api, integrations, azadmin, cdn, cdn.webSite {
+    style azurerm, tfstate, keyvault, api, integrations, azadmin, house, cdn, cdn.webSite {
       color primary
     }
   }

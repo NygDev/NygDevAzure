@@ -1,0 +1,25 @@
+views {
+
+  view house {
+    title 'The house model'
+    description '
+      Journey five, and the smallest. A link opens a free-tier Static Web App
+      serving one self-contained page and a .glb, and the page draws the
+      house in the browser with three.js from a public CDN. Nothing is called
+      and nothing is stored: there is no API, no sign-in and no data behind
+      it.
+
+      What is unusual is where the content comes from. It is the one site
+      whose files live in this repository, and they are build output rather
+      than source: house-twin/ holds the tools that write them, and those run
+      on the owner’s machine because their inputs are kept out of a public
+      repository. Committing house/ is what deploys it — see `delivery`.
+    '
+
+    include
+      user,
+      house
+
+    autoLayout LeftRight
+  }
+}

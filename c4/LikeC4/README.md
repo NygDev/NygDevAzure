@@ -22,7 +22,7 @@ touching `c4/LikeC4/**` runs `likec4 validate`, then `likec4 build`, then upload
 ## How it is organised
 
 The estate is small and the model is arranged around what a reader actually comes
-looking for: **four journeys** — one per thing a person can do, which is one per
+looking for: **five journeys** — one per thing a person can do, which is one per
 hostname except on the training log, where a phone and a desk open on the same
 data — plus the plane that builds all of them.
 
@@ -34,7 +34,7 @@ comment on the exclusion saying where it went.
 src/
   _spec.c4              element kinds, their colours, and the tags
   model.c4              what runs, and what talks to what
-  delivery.c4           the repo, the five workflows, and the OIDC identity
+  delivery.c4           the repo, the seven workflows, and the OIDC identity
   logger.c4             the stations inside the logger and the API a set passes through
   views/
     landscape.c4        the whole estate — logical, then deployed
@@ -42,6 +42,7 @@ src/
     running.c4          journey 2 — run.nygard.dev, and the WHOOP chain
     rpg.c4              journey 3 — rpg.nygard.dev, its infrastructure, its terraform
     gym.c4              journey 4 — the training log, its sign-in, and one guarded write
+    house.c4            journey 5 — the house model
     logger.c4           journey 4 as a process — one logged set, tap to database, in plain language
     delivery.c4         GitHub to Azure
   deployment/
@@ -70,7 +71,7 @@ app.
 
 | View | What it answers |
 | --- | --- |
-| `index` | The whole estate: five front doors and what sits behind them |
+| `index` | The whole estate: six front doors and what sits behind them |
 
 ### Journey 1 — nygard.dev
 
@@ -125,9 +126,15 @@ are declared in `logger.c4` with no relationships of their own. Every leg
 between them is a dynamic step, so nothing rolls up onto `gym -> api` and the
 other pages draw exactly as before.
 
+### Journey 5 — the house model
+
+| View | What it answers |
+| --- | --- |
+| `house` | A page and a 3D file, and why its content is the one site built from this repository |
+
 ### The plane that builds it
 
 | View | What it answers |
 | --- | --- |
-| `delivery` | Which workflow can touch what, and the secretless identity all five go through |
+| `delivery` | Which workflow can touch what, the secretless identity every deploy goes through, and the PR build in front of them |
 | `azureDeployment` | Every resource group and what is in it |

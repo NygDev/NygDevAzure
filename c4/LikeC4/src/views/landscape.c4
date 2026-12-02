@@ -1,9 +1,9 @@
 views {
 
   view index {
-    title 'The estate — five front doors'
+    title 'The estate — six front doors'
     description '
-      Everything a visitor can reach, and what sits behind it. Read it as four
+      Everything a visitor can reach, and what sits behind it. Read it as five
       journeys that share a backend and almost nothing else:
 
       nygard.dev is a page of links that polls the game server for its
@@ -11,10 +11,11 @@ views {
       rpg.nygard.dev is a virtual machine running Foundry VTT. And
       gym.nygard.dev and gymbro.nygard.dev are two front doors on one
       training log — a phone and a desk, one API and one Cosmos partition
-      behind them.
+      behind them. The house model is a page and a 3D file, with nothing
+      behind it at all.
 
       The depth is behind two of them. The running dashboard is a chain the
-      API runs on a timer: WHOOP into Cosmos, Cosmos into charts, charts into
+      Integrations app runs on a timer: WHOOP into Cosmos, Cosmos into charts, charts into
       a blob the page fetches directly — `running` opens that up and
       `runningPipeline` is the same thing in order. The training log is the
       other, and what is deep about it is not the shape but the token: it is
@@ -43,6 +44,7 @@ views {
       rpg,
       gym,
       gymbro,
+      house,
       api,
       integrations,
       cosmos,
@@ -92,6 +94,7 @@ views {
       azure.rgConsumption,
       azure.rgConsumption.*,
       azure.rgConsumption.aspDotnet.*,
+      azure.rgConsumption.aspIntegrations.*,
       azure.rgConsumption.aspPs.*,
       azure.rgDb,
       azure.rgDb.*,

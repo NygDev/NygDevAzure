@@ -4,10 +4,10 @@
 // modelled — steps churn far faster than the shape of the pipeline, and a
 // diagram of actions/checkout teaches nobody anything.
 //
-// The nygdevweb repository is deliberately absent. The four sites are
+// The nygdevweb repository is deliberately absent. Four of the five sites are
 // provisioned empty here and their content is deployed from there, on
 // pipelines of their own; this file is about what turns text in *this*
-// repository into Azure.
+// repository into Azure. The house model is the exception, and is here.
 model {
 
   github = external-system 'GitHub' {
@@ -29,7 +29,7 @@ model {
 
       srcApi = source-files 'apifunctionapp/**' {
         technology 'C# / .NET 10 isolated worker'
-        description 'The gym routes — blocks, sessions, sets and saved day templates — and nothing else since the split'
+        description 'The gym routes — blocks, sessions, sets, saved day templates, and the exercises, favourites and profile each person keeps — and nothing else since the split. Tested by apifunctionapp-tests/, which runs against the Cosmos emulator'
       }
 
       srcIntegrations = source-files 'integrationsfunctionapp/**' {
@@ -47,8 +47,17 @@ model {
       }
 
       srcPs = source-files 'psfunctionapp/**' {
-        technology 'PowerShell 7.4'
+        technology 'PowerShell 7.6'
         description 'cachecontrol and cachecontrolauto'
+      }
+
+      // Build output, committed. The tools that write it are in house-twin/,
+      // which no workflow watches: their inputs are kept out of this public
+      // repository, so the build runs on the owner's machine and only its
+      // result is pushed.
+      srcHouse = source-files 'house/**' {
+        technology 'Static HTML and a .glb, written by house-twin/tools/site.py'
+        description 'The house model site, ready to serve as-is'
       }
     }
 
@@ -64,8 +73,9 @@ model {
     actions = ci-platform 'GitHub Actions' {
       technology 'ubuntu-latest hosted runners'
       description '
-        Every job declares id-token write and contents read, and
-        authenticates to Azure with azure/login@v3 over OIDC.
+        Every deploy job declares id-token write and contents read, and
+        authenticates to Azure with azure/login@v3 over OIDC. PR build is the
+        exception: it never reaches Azure, so it holds no id-token at all.
       '
 
       deployC4 = workflow 'Deploy LikeC4' {
@@ -101,6 +111,33 @@ model {
         description 'Azure/functions-action@v1 to func-nygdev-azadmin. No Az modules are bundled: the functions call the Blob REST API directly.'
       }
 
+      deployHouse = workflow 'Deploy House Model' {
+        technology 'deploy-house.yml — push to master on house/**'
+        description '
+          Nothing to build: uploads house/ as it stands with
+          Azure/static-web-apps-deploy@v1. That action only takes the deployment
+          token of the app, so the run reads it over the OIDC login with az
+          staticwebapp secrets list rather than keeping one as a repository
+          secret.
+        '
+      }
+
+      prBuild = workflow 'PR build' {
+        technology 'pr-build.yml — every pull request into master'
+        description '
+          Builds and tests both .NET apps, validates and builds this model,
+          and runs terraform validate against the lock file with no backend —
+          so a pull request shows whether it breaks something before merging
+          deploys it.
+
+          Dependabot opens grouped minor-and-patch PRs every Monday; once they
+          pass, this merges them and dispatches the deploys whose paths the PR
+          touched, because a merge made with GITHUB_TOKEN fires no push
+          triggers. Major bumps wait for a human, and Terraform Apply is never
+          dispatched from here.
+        '
+      }
+
       tfApply = workflow 'Terraform Apply' {
         technology 'terraform-apply.yml — workflow_dispatch only'
         description '
@@ -115,8 +152,10 @@ model {
           group.
 
           It also uploads the two gym JSON files, which is why editing an
-          exercise is an apply rather than a deploy: the provider notices the
-          checksum change and reuploads the blob.
+          exercise is an apply rather than a deploy. They are gzipped first
+          (with -n, so unchanged JSON gzips to unchanged bytes and nothing is
+          reuploaded), and Content-Encoding is set afterwards with az, which
+          the blob resource cannot do itself.
         '
       }
     }
@@ -161,6 +200,9 @@ model {
   github.repo.srcPs -> github.actions.deployFunc 'Change here runs' #ci
   github.repo.srcTf -> github.actions.tfApply 'Change here is applied by' #ci
   github.repo.srcGym -> github.actions.tfApply 'Change here is uploaded by' #ci
+  github.repo.srcHouse -> github.actions.deployHouse 'Change here runs' #ci
+  github.repo -> github.actions.prBuild 'A pull request into master runs' #ci
+  github.actions.prBuild -> github.repo 'Merges passing Dependabot minor and patch bumps into master' #ci
 
   github.ghEnv -> github.actions 'Supplies tenant, subscription and client ids to' #ci
 
@@ -174,6 +216,7 @@ model {
   github.actions.deployApi -> api 'Deploys the published worker'
   github.actions.deployIntegrations -> integrations 'Deploys the published worker'
   github.actions.deployFunc -> azadmin 'Deploys the function package'
+  github.actions.deployHouse -> house 'Uploads house/ as-is, with a deployment token read at run time'
   // The SSH key is not a secret in the vault but its own resource beside it,
   // read with az sshkey show; the edge ends here because that is where it sits.
   github.actions.tfApply -> keyvault 'Reads HomeIP, and the nygdev-ed25519 public key beside it, at run time'
@@ -186,10 +229,11 @@ model {
   azurerm -> running 'Creates the nygdevrun Static Web App'
   azurerm -> gym 'Creates the nygdevgym Static Web App'
   azurerm -> gymbro 'Creates the nygdevgymbro Static Web App'
-  azurerm -> api 'Creates func-nygdev-api, id-nygdev-api, its Cosmos role assignment, the CORS list naming gym and gymbro under both of their hostnames, and the Easy Auth block that now enforces a token'
+  azurerm -> house 'Creates the nygdevhouse Static Web App'
+  azurerm -> api 'Creates func-nygdev-api, id-nygdev-api, its Cosmos role assignment, the CORS list naming gym and gymbro under both of their hostnames, and the Easy Auth block that enforces a token everywhere but /api/health'
   azurerm -> integrations 'Creates func-nygdev-integrations and its own plan — Flex allows one app per plan — plus id-nygdev-integrations, its Cosmos and blob role assignments, and the app settings the WHOOP code reads. Its Key Vault grant is the one thing here terraform cannot make: the apply identity holds no roleAssignments/write on rg-nygdev-security, so that one is granted out of band'
   azurerm -> azadmin 'Creates func-nygdev-azadmin and its blob role assignment'
-  azurerm -> cosmos 'Creates the account, the database, the three containers and their indexing policies'
+  azurerm -> cosmos 'Creates the account, the database with autoscale throughput, the two containers and their indexing policies'
   azurerm -> cdn.dataContainer 'Creates the data container and uploads the two gym JSON files (the account around it is read, not owned)'
   azurerm -> keyvault 'Creates the vault and the SSH public key resource — but none of the secrets'
 
