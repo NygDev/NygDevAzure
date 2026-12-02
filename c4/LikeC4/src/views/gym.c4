@@ -6,8 +6,8 @@ views {
       Journey four, and the first one with a person in it who writes rather
       than reads. Two front doors open on the same room: the logger is a phone
       held in one hand with a bar in the other, the planner is the same block
-      on a desk. Behind them there is one API, one Cosmos container and one
-      Entra registration, and that is the whole design rather than a stage it
+      on a desk. Behind them there is one API, one Cosmos container — gym —
+      and one Entra registration, and that is the whole design rather than a stage it
       has not grown out of.
 
       Both pages fetch from two places, and the split is the interesting part.
@@ -51,6 +51,7 @@ views {
       entra.gymlog,
       api,
       cosmos,
+      cosmos.gym,
       cdn,
       cdn.dataContainer
 
@@ -103,7 +104,7 @@ views {
     entra.gymlog -> gym 'An access token: minted for GymLog, obtained by GymLog'
     gym -> api 'Calls a gym route with the token in the Authorization header'
     api -> entra.gymlog 'Easy Auth validates it — signature, issuer tenant, audience, and which client obtained it'
-    api -> cosmos 'The route reads the object id off the validated principal, and partitions on that'
+    api -> cosmos.gym 'The route reads the object id off the validated principal, and partitions on that'
 
     // Left to right, so the page and Entra sit side by side and the four legs
     // between them stay a straight bundle; top to bottom, the call to the API
@@ -146,10 +147,10 @@ views {
 
     user -> gym 'Taps "Log same again"'
     gym -> api 'POSTs the set, carrying the set count the page believes the exercise holds'
-    api -> cosmos 'Patches the session — but only while the stored count still matches'
+    api -> cosmos.gym 'Patches the session — but only while the stored count still matches'
     api -> gym '200: recorded, and the row the page already drew is now stored'
     gym -> api 'The reply never arrived, so the same request again'
-    api -> cosmos 'The count no longer matches, so the patch does not apply'
+    api -> cosmos.gym 'The count no longer matches, so the patch does not apply'
     api -> gym '200 alreadyRecorded: the first attempt landed, and nothing was written twice'
 
     autoLayout TopBottom

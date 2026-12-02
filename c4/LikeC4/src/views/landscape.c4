@@ -98,6 +98,7 @@ views {
       azure.rgConsumption.aspPs.*,
       azure.rgDb,
       azure.rgDb.*,
+      azure.rgDb.cosmosDb.*,
       azure.rgWeb,
       azure.rgWeb.*,
       azure.rgWeb.cdnStorage.*,

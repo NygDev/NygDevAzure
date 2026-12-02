@@ -72,6 +72,14 @@ specification {
     }
   }
 
+  deploymentNode cosmos-account {
+    notation 'Cosmos DB Account'
+    style {
+      icon azure:azure-cosmos-db
+      opacity 10%
+    }
+  }
+
   deploymentNode storage-container {
     notation 'Blob Container'
     style {

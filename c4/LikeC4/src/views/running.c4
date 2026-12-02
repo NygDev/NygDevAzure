@@ -36,6 +36,7 @@ views {
       whoop,
       keyvault,
       cosmos,
+      cosmos.primary,
       cdn,
       cdn.dataContainer
 
@@ -76,8 +77,8 @@ views {
     whoop -> integrations.sync 'A new access token, and a rotated refresh token — the old one is now dead'
     integrations.sync -> keyvault 'Writes the replacement, before the access token is used for anything'
     integrations.sync -> whoop 'Pages cycles, sleep, workouts and recovery, 25 records at a time'
-    integrations.sync -> cosmos 'Upserts each record on its WHOOP id, then saves the cursor'
-    integrations.dashboard -> cosmos 'Fifteen minutes later: queries the scored running workouts'
+    integrations.sync -> cosmos.primary 'Upserts each record on its WHOOP id, then saves the cursor'
+    integrations.dashboard -> cosmos.primary 'Fifteen minutes later: queries the scored running workouts'
     integrations.dashboard -> cdn.dataContainer 'Publishes marathonprep.json, with a five-minute cache lifetime'
     user -> running 'Opens run.nygard.dev, whenever'
     running -> cdn.dataContainer 'The page fetches the published JSON directly — anonymous, no function in the path'
