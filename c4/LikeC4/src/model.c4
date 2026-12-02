@@ -229,31 +229,47 @@ model {
   cosmos = cosmos-db 'Cosmos DB' {
     technology 'Azure Cosmos DB (NoSQL) — free tier, autoscale to 1000 RU/s'
     description '
-      nygdev-cosmos-db / db, one account holding two containers that share
-      nothing but the throughput. Local auth is off, so Entra role assignments
-      are the only way in, and each is scoped to a single container rather than
-      to the account: id-nygdev-api reaches `gym` alone, id-nygdev-integrations
-      reaches `primary`. So neither app can read what the other
-      writes, which matters most in one direction — `gym` is partitioned per
-      user and is the tenancy boundary.
-
-      `primary` is the WHOOP store, partitioned on /type. `gym` is the
-      training log, partitioned on /objectId — the signed-in caller, which is
-      what makes the partition key the tenancy boundary rather than a routing
-      detail.
-
-      Both are indexed opt-in, /* excluded and only what is filtered on
-      included: /sport_name and /score_state on primary, for the dashboard
-      build reading scored runs; /type and /mesoId on gym, for History and the
-      block map. Excluding is doing the most work on gym, where the sets are
-      the bulk of a document and are never filtered on — which is what keeps a
-      set-tap costing the same on the thirtieth set as on the first.
+      nygdev-cosmos-db, one account holding two containers that share nothing
+      but the throughput — one database, db, autoscaling to 1000 RU/s across
+      both. Local auth is off, so Entra role assignments are the only way in,
+      and each is scoped to a single container rather than to the account. So
+      neither app can read what the other writes, which matters most in one
+      direction: `gym` is partitioned per user and is the tenancy boundary.
 
       Session consistency, and the training log is what asked for it: log a
       set, re-read the session, and on Eventual the replica that answers may
       not hold it yet. On a single-region account it costs the same RU as
       Eventual.
     '
+
+    primary = cosmos-container 'primary' {
+      technology 'db/primary — partitioned on /type'
+      description '
+        The WHOOP store: cycles, sleep, workouts and recovery, upserted on the
+        id WHOOP gives each record, plus one sync cursor per collection.
+        Reached by id-nygdev-integrations alone.
+
+        Indexed opt-in, /* excluded: /sport_name and /score_state are the
+        only paths included, for the dashboard build reading scored runs.
+      '
+    }
+
+    gym = cosmos-container 'gym' {
+      technology 'db/gym — partitioned on /objectId'
+      description '
+        The training log: blocks, sessions and their sets, saved day
+        templates, and the exercises, favourites and profile each person
+        keeps. Partitioned on the signed-in caller, which is what makes the
+        partition key the tenancy boundary rather than a routing detail.
+        Reached by id-nygdev-api alone.
+
+        Indexed opt-in, /* excluded: /type and /mesoId are included, for
+        History and the block map. Excluding does the most work here, where
+        the sets are the bulk of a document and are never filtered on — which
+        is what keeps a set-tap costing the same on the thirtieth set as on
+        the first.
+      '
+    }
   }
 
   keyvault = secret-store 'Key Vault' {
@@ -382,9 +398,9 @@ model {
   // Upserting by WHOOP own id is what makes a re-sync idempotent: a record
   // WHOOP rescored overwrites its earlier self rather than landing beside it.
   // The cursors live in the same container, one document per collection.
-  integrations.sync -> cosmos 'Upserts each record on its WHOOP id, and one sync cursor per collection' #managed-identity
+  integrations.sync -> cosmos.primary 'Upserts each record on its WHOOP id, and one sync cursor per collection' #managed-identity
 
-  integrations.dashboard -> cosmos 'Queries the scored running workouts back out (the only query in the model)' #managed-identity
+  integrations.dashboard -> cosmos.primary 'Queries the scored running workouts back out (the only query in the model)' #managed-identity
   integrations.dashboard -> cdn.dataContainer 'Publishes marathonprep.json (PUT, in place)' #managed-identity
 
   // Once, by hand. The refresh grant can keep a token pair alive forever but
@@ -442,5 +458,5 @@ model {
   // — there is nothing left here that could not present a token.
   api -> entra.gymlog 'Validates the bearer token against this registration, and refuses the request if it does not hold one'
 
-  api -> cosmos 'Reads and writes the blocks, sessions and saved templates in db/gym, under the object id off the token' #managed-identity
+  api -> cosmos.gym 'Reads and writes the training log, under the object id off the token' #managed-identity
 }

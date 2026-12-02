@@ -95,6 +95,19 @@ specification {
       shape storage
       icon azure:azure-cosmos-db
       color primary
+      opacity 20%
+    }
+  }
+
+  // The database between account and container is not drawn: there is one,
+  // and the only thing it carries — the shared autoscale throughput — is
+  // said on the account.
+  element cosmos-container {
+    notation 'Cosmos DB Container'
+    style {
+      shape storage
+      icon azure:azure-cosmos-db
+      color primary
     }
   }
 
