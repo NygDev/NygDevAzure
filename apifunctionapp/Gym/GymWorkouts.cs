@@ -485,7 +485,12 @@ public class GymWorkouts(GymStore store, ILogger<GymWorkouts> logger)
         {
             return await PlanFromFirstWorkoutAsync(objectId, session, cancellationToken);
         }
-        catch (CosmosException ex)
+        // The same two as recording below: Cosmos refusing, or a block
+        // document this code cannot read (see GymDocument). The second one is
+        // the one that matters most here — it is not retryable, so letting it
+        // through as a 500 would fail every resend of a submit that has
+        // already landed, and the workout could never be finished on screen.
+        catch (Exception ex) when (ex is CosmosException or InvalidOperationException)
         {
             // The workout is submitted; this is the part nobody asked for.
             // Answering 502 here would tell a client its session failed to

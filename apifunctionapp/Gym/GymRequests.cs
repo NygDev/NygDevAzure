@@ -211,7 +211,8 @@ internal static class GymRequests
                 GymLimits.MaxMusclesPerExercise,
                 GymLimits.MaxTagLength,
                 out var muscles,
-                out error))
+                out error,
+                whyShort: "what it is for, main one first, not everything that works during it."))
         {
             return false;
         }
@@ -373,22 +374,14 @@ internal static class GymRequests
                 }
             }
 
-            if (body.TryGetProperty("exercises", out var seed)
-                && seed.ValueKind == JsonValueKind.Array
-                && seed.GetArrayLength() > GymLimits.MaxPlannedPerDay)
-            {
-                error = $"'exercises' has {seed.GetArrayLength()} names, over the "
-                    + $"{GymLimits.MaxPlannedPerDay} a day can plan.";
-                return false;
-            }
-
             return GymJson.TryReadStringList(
                 body,
                 "exercises",
                 GymLimits.MaxPlannedPerDay,
                 GymLimits.MaxExerciseNameLength,
                 out exercises,
-                out error);
+                out error,
+                whyShort: "the most a day can plan.");
         }
 
         if (body.TryGetProperty("exercises", out var unwanted) && unwanted.ValueKind != JsonValueKind.Null)
@@ -979,6 +972,12 @@ internal static class GymJson
     /// A short list of words that may be left off, which reads as empty.
     /// Duplicates are refused rather than dropped: a list that names the same
     /// muscle twice was meant to name a different one.
+    ///
+    /// <paramref name="whyShort"/> finishes the over-length error for a list
+    /// whose limit has a reason worth giving. Three lists come through here —
+    /// an exercise's muscles, the starred exercises and a freestanding start's
+    /// seed — and the limit means something different to each, so the reason
+    /// is the caller's to give rather than this method's to assume.
     /// </summary>
     public static bool TryReadStringList(
         JsonElement body,
@@ -986,7 +985,8 @@ internal static class GymJson
         int maxCount,
         int maxLength,
         out IReadOnlyList<string> values,
-        out string error)
+        out string error,
+        string? whyShort = null)
     {
         values = [];
         error = string.Empty;
@@ -1002,7 +1002,19 @@ internal static class GymJson
             return false;
         }
 
-        var read = new List<string>();
+        // Counted before anything in it is read. The duplicate check below
+        // compares every entry with every one before it, which is nothing at
+        // these limits and quadratic in whatever a request sends past them.
+        var count = property.GetArrayLength();
+
+        if (count > maxCount)
+        {
+            error = $"'{name}' has {count} entries, over the {maxCount} allowed"
+                + (whyShort is null ? "." : $" — {whyShort}");
+            return false;
+        }
+
+        var read = new List<string>(count);
 
         foreach (var element in property.EnumerateArray())
         {
@@ -1022,13 +1034,6 @@ internal static class GymJson
             }
 
             read.Add(text);
-        }
-
-        if (read.Count > maxCount)
-        {
-            error = $"'{name}' has {read.Count} entries, over the {maxCount} allowed — what it is "
-                + "for, main one first, not everything that works during it.";
-            return false;
         }
 
         values = read;

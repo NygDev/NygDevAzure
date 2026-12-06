@@ -24,8 +24,9 @@ The emulator's well-known key is the default. To use a real account, set
 
 ## Racing writes
 
-The race tests (a delete racing a set, a backfill racing a Start) need another
-write to land between a read and the batch that follows it. `Interceptor` is a
+The race tests (a delete racing a set, a backfill racing a Start, a Start
+racing a block delete) need another write to land between a read and the batch
+that follows it. `Interceptor` is a
 Cosmos `RequestHandler` in the test client's pipeline. It runs that competing
 write just before the next matching request goes out, so the production code
 needs no test hooks.
