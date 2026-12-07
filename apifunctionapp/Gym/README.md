@@ -103,23 +103,31 @@ it. The source is `gym/exercises.json` in this repository; the
 
 ```jsonc
 {
-  "version": "2026-10-02",
+  "version": "2026-12-07",
   "equipment": ["Bar", "Dumbbell", "Cable", "Machine", "Bodyweight"],
+  "kit": [{ "kind": "Free weights", "items": ["Barbell", "EZ Bar", "Dumbbells"] }],
   "exercises": [
-    { "name": "Bicep Curl", "equipment": "Dumbbell", "group": "Arms", "pattern": "curl" },
-    { "name": "Preacher Curl", "equipment": "Bar", "group": "Arms", "pattern": "curl", "variationOf": "Bicep Curl" }
+    {
+      "name": "Preacher Curl", "equipment": "Bar", "group": "Arms", "muscles": ["Biceps"],
+      "pattern": "curl", "variationOf": "Bicep Curl",
+      "needs": ["EZ Bar", "Preacher Bench"],
+      "alternatives": ["Concentration Curl", "Cable Curl"],
+      "cues": ["Armpits snug against the top of the pad"]
+    }
   ]
 }
 ```
 
-`group`, `muscles`, `pattern` and `variationOf` are optional and describe what
-an exercise can be swapped for; `gym/README.md` has the rules. Nothing here reads them —
-an entry is a name, and a variation is just another name.
+Everything but `name` and `equipment` is optional: what the exercise needs
+from a gym's `kit`, what a weight logged on it means (`load`, `perSide`), what
+it trains and is a variation of, what to swap it for, and how to do it.
+`gym/README.md` has the rules. Nothing here reads any of it — an entry is a
+name, and a variation is just another name.
 
 Custom exercise names are not in it and never will be: they are the user's, so
-they post inline with the entry. A user can *describe* one of their own — its
-equipment, group, muscles and family — through `/gym/exercises` below, and the
-front ends merge those into this list; the entry still holds only the name.
+they post inline with the entry. A user can *describe* one of their own — in
+the library's own fields — through `/gym/exercises` below, and the front ends
+merge those into this list; the entry still holds only the name.
 
 ## The built-in day templates are not here either
 
@@ -183,16 +191,19 @@ Everything Today and the block map need, in one call.
     }
   ],
   "favorites": ["Bench Press", "Landmine Press"],
-  "recent": ["Squat", "Romanian Deadlift", "Leg Press"]
+  "recent": ["Squat", "Romanian Deadlift", "Leg Press"],
+  "gyms": [{ "name": "Home", "has": ["Barbell", "Rack", "Bench", "Dumbbells", "Pull-up Bar"] }],
+  "swaps": [{ "exerciseName": "Squat", "to": ["Hack Squat", "Leg Press"] }]
 }
 ```
 
 `"mesocycle": null` with an empty `sessions` is a **first run**, not an error —
 nobody has planned a block yet. Sessions come back newest first.
 
-`favorites` and `recent` are the picker's: see **Favourites and recently used**
-below. They ride along here, read beside the pointer, so the logger needs no
-call of its own for them; both are always present, and empty is ordinary.
+`favorites`, `recent`, `gyms` and `swaps` are the picker's: see **Favourites
+and recently used**, **Gyms** and **Your own swaps** below. They ride along
+here, read beside the pointer, so the logger needs no call of its own for
+them; all four are always present, and empty is ordinary.
 
 ### `POST /gym/mesocycles`
 
@@ -282,15 +293,18 @@ Every block this user has planned, newest first — the Plan tab's block list.
   ],
   "favorites": ["Bench Press"],
   "recent": ["Squat"],
-  "profile": { "experience": "intermediate", "bodyweightKg": 82 }
+  "profile": { "experience": "intermediate", "bodyweightKg": 82 },
+  "gyms": [],
+  "swaps": []
 }
 ```
 
 An empty array is a **first run**, the same as `"mesocycle": null` on
 `/current`. Sorted by id, which is a ULID, so newest-first costs nothing.
-`favorites` and `recent` are the same two lists `/current` carries, here for
-the planner. `profile` is the lifter's profile (see below), `{}` until one is
-saved; `/current` does not carry it, since nothing on the phone reads it.
+`favorites`, `recent`, `gyms` and `swaps` are the same four lists `/current`
+carries, here for the planner. `profile` is the lifter's profile (see below),
+`{}` until one is saved; `/current` does not carry it, since nothing on the
+phone reads it.
 
 The two counts are there so the delete below can say what it is about to take.
 Volume is deliberately not — it needs the sets, and the sets are the expensive
@@ -421,15 +435,35 @@ put it beside the CDN's list without translating it:
   "equipment": "Bar",
   "group": "Shoulders",
   "muscles": ["Front Delts", "Chest", "Triceps"],
-  "variationOf": "Overhead Press"
+  "variationOf": "Overhead Press",
+  "pattern": "vertical-push",
+  "needs": ["Barbell", "Landmine"],
+  "load": "total",
+  "perSide": true,
+  "alternatives": ["Dumbbell Shoulder Press", "Arnold Press"],
+  "cues": ["Bar end in the landmine, the other end at your shoulder", "Press up and slightly forward"]
 }
 ```
 
 Only `name` is required; the rest are optional and absent reads as unknown,
-exactly as in the library. Their vocabularies — the eight groups, the fifteen
-muscles, the equipment list — are the library's and are not checked here, since
-this API has never read that file; a value outside them simply matches nothing.
-At most three muscles, main one first.
+exactly as in the library. Most vocabularies — the eight groups, the fifteen
+muscles, the equipment list, the kit, the movement patterns — are the library's
+and are not checked here, since this API has never read that file; a value
+outside them simply matches nothing. At most three muscles, main one first;
+at most 12 kit items in `needs`, 6 `alternatives` (never the exercise itself)
+and 6 `cues` of up to 120 characters.
+
+`load` is the exception, and is one of `total`, `per-hand`, `added` or
+`assisted` — what a weight logged on the exercise means, with absent meaning
+the equipment's usual (`gym/README.md` has the table). It is checked because a
+misspelt one would be read as that default, and every weight already logged
+under the name would quietly mean something else. `perSide` is a JSON boolean
+or absent, and is only ever sent back as `true`.
+
+An empty list is not stored and comes back absent, so `"needs": []` and no
+`needs` are the same here. The library tells the two apart — `[]` is a push-up
+that needs nothing — but a gym filter shows either everywhere, which is all the
+difference would decide.
 
 **It is a description, not a reference.** Plans and sessions store an exercise
 by name, as they always have, and nothing on them points at this document. So
@@ -879,6 +913,60 @@ empty list, so a malformed body cannot clear every star. At most 100, no name
 twice. **200** `{ok, favorites}`. Two devices starring at once means one of
 the two stars is lost; it is a preference, to tap again, and not worth a lock.
 
+### Gyms
+
+Where the user trains, and the kit each place has: the phone's picker and swap
+sheet filter to the gym you say you are at, showing only what can be done with
+what is there. An exercise can be done at a gym when the gym `has` everything
+the exercise `needs`, matched by spelling against the library's `kit` list —
+see `gym/README.md`. Stored as `gyms` on the same preferences document, and
+riding along on both block reads.
+
+Which gym you are standing in is **not** stored. It is a fact about the phone
+at that moment rather than about the account, so the phone keeps it, and a
+planner browsing at a desk keeps its own.
+
+#### `PUT /gym/gyms`
+
+```jsonc
+{
+  "gyms": [
+    { "name": "Home", "has": ["Barbell", "Rack", "Bench", "Incline Bench", "Dumbbells", "Pull-up Bar"] },
+    { "name": "Hotel", "has": ["Dumbbells", "Bench", "Cable Station"] }
+  ]
+}
+```
+
+The whole list, `[]` to clear it, and required for the reason `favorites` is.
+At most 10 gyms; a name is up to 40 characters and unique ignoring case,
+because it is what the phone remembers you by; `has` is required, up to 100
+words, none twice. An empty `has` is allowed — somewhere with nothing in it is
+somewhere only bodyweight work can be done. The words are not checked against
+the library, for the reason muscles are not. **200** `{ok, gyms}`.
+
+### Your own swaps
+
+For an exercise, what *you* go to when it is taken, best first. The swap sheet
+lists these above the library's own `alternatives` and above everything it
+works out for itself. Names on both sides, as every reference to an exercise
+is, so they cover shipped exercises, described ones and names only ever typed.
+Stored as `swaps` on the preferences document and riding along on both block
+reads.
+
+#### `PUT /gym/swaps`
+
+```jsonc
+{ "swaps": [{ "exerciseName": "Squat", "to": ["Hack Squat", "Leg Press"] }] }
+```
+
+The whole set, `[]` to clear it, required as above. At most 100 exercises,
+each once ignoring case, each with one to five names in `to`, none of them the
+exercise itself. An exercise with no swaps of your own is left out of the list
+rather than sent with an empty `to`, which is refused. **200** `{ok, swaps}`.
+
+Nothing here performs a swap — that is `POST …/entries/swap`, which writes a
+session. This is only what the sheet offers first.
+
 ### The lifter's profile
 
 What a coach reading the log should know about the person that no session
@@ -922,6 +1010,13 @@ Removes a workout — the answer to the duplicate a cell can now collect.
   merges into it.
 - **Renaming a custom exercise.** The name is what plans and sessions hold; see
   Custom exercises.
+- **The gym you are at.** The saved gyms are on the account; which one you are
+  standing in is the phone's, for the reason under Gyms.
+- **Load on a logged set.** A set is a weight, reps and an RPE. What the weight
+  *means* — per hand, added to bodyweight, assistance — is the exercise's
+  `load` in the library, read by the clients, so a set logged before an
+  exercise was described means what the description says now, the way its
+  group and muscles do.
 - **Copying a block.** There is no copy route and does not need to be one:
   `POST /gym/mesocycles` already takes a name, a week count and day labels, so
   copying is the client sending back the shape it is looking at. The new block

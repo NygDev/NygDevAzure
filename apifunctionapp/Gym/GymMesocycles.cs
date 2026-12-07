@@ -39,7 +39,8 @@ public class GymMesocycles(GymStore store, ILogger<GymMesocycles> logger)
     ///
     /// The favourites and recently used exercises ride along: one more point
     /// read, issued beside the pointer's so it adds nothing to the wait, and
-    /// the logger's picker then needs no call of its own.
+    /// the logger's picker then needs no call of its own. The saved gyms and
+    /// the user's own swaps come off the same document, for the same picker.
     /// </summary>
     [Function("GymMesocyclesCurrent")]
     public Task<IActionResult> Current(
@@ -61,6 +62,8 @@ public class GymMesocycles(GymStore store, ILogger<GymMesocycles> logger)
                     sessions = Array.Empty<object>(),
                     favorites = first.Favorites,
                     recent = first.Recent,
+                    gyms = first.Gyms.Select(gym => gym.ToResponse()).ToArray(),
+                    swaps = first.Swaps.Select(swap => swap.ToResponse()).ToArray(),
                 });
             }
 
@@ -102,6 +105,8 @@ public class GymMesocycles(GymStore store, ILogger<GymMesocycles> logger)
                 sessions = sessions.Select(session => session.ToResponse()).ToArray(),
                 favorites = preferences.Favorites,
                 recent = preferences.Recent,
+                gyms = preferences.Gyms.Select(gym => gym.ToResponse()).ToArray(),
+                swaps = preferences.Swaps.Select(swap => swap.ToResponse()).ToArray(),
             });
         });
 
@@ -217,6 +222,8 @@ public class GymMesocycles(GymStore store, ILogger<GymMesocycles> logger)
 
             // The profile rides along too, for the planner's coaching export;
             // /current does not carry it, since nothing on the phone reads it.
+            // The gyms and swaps do go to both: the planner is where they are
+            // most easily edited, and the phone is where they are used.
             return new OkObjectResult(new
             {
                 ok = true,
@@ -224,6 +231,8 @@ public class GymMesocycles(GymStore store, ILogger<GymMesocycles> logger)
                 favorites = preferences.Favorites,
                 recent = preferences.Recent,
                 profile = preferences.Profile.ToResponse(),
+                gyms = preferences.Gyms.Select(gym => gym.ToResponse()).ToArray(),
+                swaps = preferences.Swaps.Select(swap => swap.ToResponse()).ToArray(),
             });
         });
 

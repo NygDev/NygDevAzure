@@ -1002,6 +1002,38 @@ public sealed class GymStore(Container container)
             cancellationToken);
 
     /// <summary>
+    /// Replaces the saved gyms, leaving the rest of the document as it is.
+    /// An empty list is written as one, so clearing them is the same patch.
+    /// </summary>
+    public Task SetGymsAsync(
+        string objectId,
+        IReadOnlyList<SavedGym> gyms,
+        CancellationToken cancellationToken) =>
+        WritePreferenceAsync(
+            objectId,
+            "gyms",
+            gyms.Select(gym => new Dictionary<string, object> { ["name"] = gym.Name, ["has"] = gym.Has }).ToList(),
+            ExercisePreferences.Empty with { Gyms = gyms },
+            cancellationToken);
+
+    /// <summary>
+    /// Replaces the user's own swaps, leaving the rest of the document as it
+    /// is. The same arrangement as the gyms above.
+    /// </summary>
+    public Task SetSwapsAsync(
+        string objectId,
+        IReadOnlyList<SwapPreference> swaps,
+        CancellationToken cancellationToken) =>
+        WritePreferenceAsync(
+            objectId,
+            "swaps",
+            swaps
+                .Select(swap => new Dictionary<string, object> { ["exerciseName"] = swap.ExerciseName, ["to"] = swap.To })
+                .ToList(),
+            ExercisePreferences.Empty with { Swaps = swaps },
+            cancellationToken);
+
+    /// <summary>
     /// Puts a finished workout's exercises at the front of the recent list.
     ///
     /// A read and a patch, not a transaction. Two workouts submitted in the
@@ -1039,8 +1071,9 @@ public sealed class GymStore(Container container)
     /// otherwise have been.
     ///
     /// <paramref name="value"/> goes through the CosmosClient's own serializer
-    /// — a list of strings, or the dictionaries <see cref="ProfileValue"/>
-    /// builds, for the reason <see cref="DayValues"/> gives.
+    /// — a list of strings, or dictionaries like the ones
+    /// <see cref="ProfileValue"/> builds, for the reason
+    /// <see cref="DayValues"/> gives.
     /// </summary>
     private async Task WritePreferenceAsync(
         string objectId,
@@ -2445,10 +2478,10 @@ public sealed class GymStore(Container container)
 
     /// <summary>
     /// The preferences document: both lists, always present, so a patch of
-    /// either one has a property to set, and the profile only when it says
-    /// something — <see cref="ExercisePreferences.Read"/> reads an absent one
-    /// as empty, and <c>PatchOperation.Set</c> creates the property when the
-    /// first profile is saved.
+    /// either one has a property to set, and the profile, the gyms and the
+    /// swaps only when they say something — <see cref="ExercisePreferences.Read"/>
+    /// reads an absent one as empty, and <c>PatchOperation.Set</c> creates the
+    /// property the first time one is saved.
     /// </summary>
     private static MemoryStream SerializePreferences(string objectId, ExercisePreferences preferences) =>
         Serialize(writer =>
@@ -2494,7 +2527,50 @@ public sealed class GymStore(Container container)
 
                 writer.WriteEndObject();
             }
+
+            if (preferences.Gyms.Count > 0)
+            {
+                writer.WriteStartArray("gyms");
+
+                foreach (var gym in preferences.Gyms)
+                {
+                    writer.WriteStartObject();
+                    writer.WriteString("name", gym.Name);
+                    WriteStrings(writer, "has", gym.Has);
+                    writer.WriteEndObject();
+                }
+
+                writer.WriteEndArray();
+            }
+
+            if (preferences.Swaps.Count > 0)
+            {
+                writer.WriteStartArray("swaps");
+
+                foreach (var swap in preferences.Swaps)
+                {
+                    writer.WriteStartObject();
+                    writer.WriteString("exerciseName", swap.ExerciseName);
+                    WriteStrings(writer, "to", swap.To);
+                    writer.WriteEndObject();
+                }
+
+                writer.WriteEndArray();
+            }
         });
+
+    /// <summary>An array of strings under <paramref name="name"/>, written even when empty.</summary>
+    private static void WriteStrings(Utf8JsonWriter writer, string name, IReadOnlyList<string> values)
+    {
+        writer.WriteStartArray(name);
+
+        foreach (var value in values)
+        {
+            writer.WriteStringValue(value);
+        }
+
+        writer.WriteEndArray();
+    }
 
     /// <summary>
     /// A profile as a patch value — a dictionary, for the reason
@@ -2566,6 +2642,39 @@ public sealed class GymStore(Container container)
             if (exercise.VariationOf is not null)
             {
                 writer.WriteString("variationOf", exercise.VariationOf);
+            }
+
+            if (exercise.Pattern is not null)
+            {
+                writer.WriteString("pattern", exercise.Pattern);
+            }
+
+            // Lists only when they hold something, as the muscles are: absent
+            // is how the shipped library and CustomExercise.Read both spell
+            // "not described".
+            if (exercise.Needs is { Count: > 0 })
+            {
+                WriteStrings(writer, "needs", exercise.Needs);
+            }
+
+            if (exercise.Load is not null)
+            {
+                writer.WriteString("load", exercise.Load);
+            }
+
+            if (exercise.PerSide)
+            {
+                writer.WriteBoolean("perSide", true);
+            }
+
+            if (exercise.Alternatives is { Count: > 0 })
+            {
+                WriteStrings(writer, "alternatives", exercise.Alternatives);
+            }
+
+            if (exercise.Cues is { Count: > 0 })
+            {
+                WriteStrings(writer, "cues", exercise.Cues);
             }
         });
 

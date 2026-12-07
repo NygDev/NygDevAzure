@@ -92,6 +92,51 @@ internal static class GymLimits
     public const int MaxMusclesPerExercise = 3;
 
     /// <summary>
+    /// The kit a custom exercise needs. The shipped library's longest is three
+    /// — a barbell, a bench and a rack — so twelve is a bound on a client
+    /// sending the whole kit list rather than on any real setup.
+    /// </summary>
+    public const int MaxNeedsPerExercise = 12;
+
+    /// <summary>
+    /// A custom exercise's hand-picked stand-ins. The library keeps to four;
+    /// a few more is room for an exercise of your own with a gym's worth of
+    /// substitutes, and past that it is a list nobody reads mid-swap.
+    /// </summary>
+    public const int MaxAlternativesPerExercise = 6;
+
+    /// <summary>
+    /// Form cues on a custom exercise, and how long each may be. The library's
+    /// are two to four lines of a phone each; these bound a note, not a manual.
+    /// </summary>
+    public const int MaxCuesPerExercise = 6;
+
+    public const int MaxCueLength = 120;
+
+    /// <summary>
+    /// Saved gyms. Home, the gym, the one at work, the hotel — ten is past any
+    /// week anyone trains, and the list rides along on every block read.
+    /// </summary>
+    public const int MaxGyms = 10;
+
+    /// <summary>
+    /// The kit one gym says it has. The shipped vocabulary is about thirty-five
+    /// items, and custom exercises can add their own words to it, so a hundred
+    /// is a bound on a client in a loop rather than on any gym.
+    /// </summary>
+    public const int MaxKitPerGym = 100;
+
+    /// <summary>
+    /// Exercises with swaps of the user's own, and the substitutes each may
+    /// name. A hundred is the favourites' bound, for the same reason: the list
+    /// rides along on every block read and is sent whole on every change. Five
+    /// is more than a swap sheet shows above the library's own suggestions.
+    /// </summary>
+    public const int MaxSwapLists = 100;
+
+    public const int MaxSwapsPerExercise = 5;
+
+    /// <summary>
     /// Starred exercises. A hundred is past anything a picker section can be
     /// scanned at, and the list is sent whole on every change.
     /// </summary>
@@ -367,7 +412,15 @@ public sealed record DayTemplate(string Id, string Name, IReadOnlyList<PlannedEx
 /// is somebody's, which is why they are here.
 ///
 /// Every field but the name is optional, and absent reads as unknown — the
-/// same rule the shipped library follows.
+/// same rule the shipped library follows. An empty list is stored as no list,
+/// so "needs nothing" and "nobody said" are one state here: a gym filter shows
+/// either one everywhere.
+///
+/// <c>Load</c> is the one field with a vocabulary this API checks — see
+/// <see cref="Loads"/> — because it changes what every logged weight on the
+/// exercise means, and a misspelling would be read as the equipment's default
+/// without anybody noticing. The rest are words a client matches by spelling,
+/// where a misspelled one simply matches nothing.
 /// </summary>
 public sealed record CustomExercise(
     string Id,
@@ -375,21 +428,41 @@ public sealed record CustomExercise(
     string? Equipment,
     string? Group,
     IReadOnlyList<string> Muscles,
-    string? VariationOf)
+    string? VariationOf,
+    string? Pattern = null,
+    IReadOnlyList<string>? Needs = null,
+    string? Load = null,
+    bool PerSide = false,
+    IReadOnlyList<string>? Alternatives = null,
+    IReadOnlyList<string>? Cues = null)
 {
+    /// <summary>
+    /// What a logged weight can mean, as the library spells it: everything
+    /// moved, one of two (a dumbbell in each hand), added to bodyweight, or
+    /// taken off it by a counterweight. Absent means the equipment's usual —
+    /// <c>gym/README.md</c> has the table.
+    /// </summary>
+    public static readonly IReadOnlyList<string> Loads = ["total", "per-hand", "added", "assisted"];
+
     public static CustomExercise Read(JsonElement document) => new(
         GymDocument.String(document, "id"),
         GymDocument.String(document, "name"),
         GymDocument.OptionalString(document, "equipment"),
         GymDocument.OptionalString(document, "group"),
-        GymDocument.List(document, "muscles", element => element.GetString() ?? string.Empty),
-        GymDocument.OptionalString(document, "variationOf"));
+        Strings(document, "muscles"),
+        GymDocument.OptionalString(document, "variationOf"),
+        GymDocument.OptionalString(document, "pattern"),
+        Strings(document, "needs"),
+        GymDocument.OptionalString(document, "load"),
+        document.TryGetProperty("perSide", out var perSide) && perSide.ValueKind == JsonValueKind.True,
+        Strings(document, "alternatives"),
+        Strings(document, "cues"));
 
     /// <summary>
     /// The wire shape: the library's own field names, so a client can put one
     /// of these in the list beside the shipped exercises without translating
     /// it. Unknown fields are left off rather than sent as null, as the
-    /// library leaves them off.
+    /// library leaves them off, and <c>perSide</c> is only ever sent as true.
     /// </summary>
     public object ToResponse()
     {
@@ -419,8 +492,83 @@ public sealed record CustomExercise(
             response["variationOf"] = VariationOf;
         }
 
+        if (Pattern is not null)
+        {
+            response["pattern"] = Pattern;
+        }
+
+        if (Needs is { Count: > 0 })
+        {
+            response["needs"] = Needs;
+        }
+
+        if (Load is not null)
+        {
+            response["load"] = Load;
+        }
+
+        if (PerSide)
+        {
+            response["perSide"] = true;
+        }
+
+        if (Alternatives is { Count: > 0 })
+        {
+            response["alternatives"] = Alternatives;
+        }
+
+        if (Cues is { Count: > 0 })
+        {
+            response["cues"] = Cues;
+        }
+
         return response;
     }
+
+    private static IReadOnlyList<string> Strings(JsonElement document, string name) =>
+        GymDocument.List(document, name, element => element.GetString() ?? string.Empty);
+}
+
+/// <summary>
+/// A gym the user trains at, and the kit it has — what the logger's picker
+/// filters to when you say you are there.
+///
+/// The words are the shipped library's <c>kit</c> list, plus whatever words
+/// the user's own exercises need; an exercise can be done at a gym when the gym
+/// has everything the exercise needs, matched by spelling. This API has never
+/// read the library and does not check them, for the reason it does not check
+/// muscles: a word outside the list is a gym that has something no exercise
+/// needs, which filters nothing.
+///
+/// The name is how the list is read and how a phone remembers which one it is
+/// standing in, so it is unique within the list ignoring case. There is no id:
+/// the list is replaced whole, and a renamed gym is the same gym.
+/// </summary>
+public sealed record SavedGym(string Name, IReadOnlyList<string> Has)
+{
+    public static SavedGym Read(JsonElement element) => new(
+        GymDocument.String(element, "name"),
+        GymDocument.List(element, "has", item => item.GetString() ?? string.Empty));
+
+    public object ToResponse() => new { name = Name, has = Has };
+}
+
+/// <summary>
+/// The user's own swaps for one exercise: what they go to, best first, when
+/// it is taken. The swap sheet lists these above the library's hand-picked
+/// <c>alternatives</c> and above everything it works out for itself.
+///
+/// Names on both sides, as every reference to an exercise is — shipped, the
+/// user's own, or only ever typed — so a swap list survives a custom
+/// exercise's description being deleted, the way a favourite does.
+/// </summary>
+public sealed record SwapPreference(string ExerciseName, IReadOnlyList<string> To)
+{
+    public static SwapPreference Read(JsonElement element) => new(
+        GymDocument.String(element, "exerciseName"),
+        GymDocument.List(element, "to", item => item.GetString() ?? string.Empty));
+
+    public object ToResponse() => new { exerciseName = ExerciseName, to = To };
 }
 
 /// <summary>
@@ -439,20 +587,29 @@ public sealed record CustomExercise(
 /// recent first, written by Submit. Absent reads as empty — a user who has
 /// starred nothing and finished nothing since this existed simply has no
 /// document.
+///
+/// <c>Gyms</c> and <c>Swaps</c> are here for the same reason the lists are:
+/// they are the user's own, they are read where the pickers already read, and
+/// nothing else rewrites this document wholesale. See <see cref="SavedGym"/>
+/// and <see cref="SwapPreference"/>.
 /// </summary>
 public sealed record ExercisePreferences(
     IReadOnlyList<string> Favorites,
     IReadOnlyList<string> Recent,
-    LifterProfile Profile)
+    LifterProfile Profile,
+    IReadOnlyList<SavedGym> Gyms,
+    IReadOnlyList<SwapPreference> Swaps)
 {
-    public static readonly ExercisePreferences Empty = new([], [], LifterProfile.Empty);
+    public static readonly ExercisePreferences Empty = new([], [], LifterProfile.Empty, [], []);
 
     public static ExercisePreferences Read(JsonElement document) => new(
         GymDocument.List(document, "favorites", element => element.GetString() ?? string.Empty),
         GymDocument.List(document, "recent", element => element.GetString() ?? string.Empty),
         document.TryGetProperty("profile", out var profile) && profile.ValueKind == JsonValueKind.Object
             ? LifterProfile.Read(profile)
-            : LifterProfile.Empty);
+            : LifterProfile.Empty,
+        GymDocument.List(document, "gyms", SavedGym.Read),
+        GymDocument.List(document, "swaps", SwapPreference.Read));
 
     /// <summary>
     /// The lists after a workout: what it lifted, in the order it was lifted,
