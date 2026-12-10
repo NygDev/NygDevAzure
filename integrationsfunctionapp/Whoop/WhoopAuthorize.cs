@@ -29,8 +29,9 @@ public class WhoopAuthorize(Lazy<WhoopClient> whoop, ILogger<WhoopAuthorize> log
 
             logger.LogInformation("Redirecting to the WHOOP consent screen.");
 
-            // Not permanent: the state in the URL is single-use and time-bounded,
-            // so a cached redirect would send the next visitor somewhere expired.
+            // Not permanent: the state in the URL is good for ten minutes (see
+            // WhoopOAuthState, which bounds it by time rather than by use), so a
+            // cached redirect would send the next visitor somewhere expired.
             return new RedirectResult(url, permanent: false);
         });
     }
