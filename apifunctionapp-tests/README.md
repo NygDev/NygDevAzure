@@ -7,6 +7,11 @@ that raced a delete. Each test gets its own `/objectId` partition in one
 throwaway container. The container uses the same opt-in indexing policy as
 `terraform/db.tf`.
 
+`SubmitTests` goes one level up and calls the Submit function itself, with the
+`X-MS-CLIENT-PRINCIPAL` header Easy Auth would have set. What it checks is what
+a submit does after it has landed — planning the day — and that a failure there
+does not turn the submit into an error.
+
 If `GYM_TEST_COSMOS_ENDPOINT` is not set, every test reports as skipped, so a
 plain `dotnet test` stays green on a machine with no emulator. The PR build
 (`.github/workflows/pr-build.yml`) runs the emulator below as a service

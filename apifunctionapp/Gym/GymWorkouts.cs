@@ -485,7 +485,7 @@ public class GymWorkouts(GymStore store, ILogger<GymWorkouts> logger)
         {
             return await PlanFromFirstWorkoutAsync(objectId, session, cancellationToken);
         }
-        catch (CosmosException ex)
+        catch (Exception ex) when (ex is CosmosException or InvalidOperationException)
         {
             // The workout is submitted; this is the part nobody asked for.
             // Answering 502 here would tell a client its session failed to
