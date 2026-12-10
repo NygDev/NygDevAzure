@@ -13,9 +13,20 @@ permissions:
   contents: read
 
 jobs:
-  # The solution builds the API app and its tests together.
+  # The solution builds the API app and its tests together. The tests need a
+  # Cosmos endpoint: without GYM_TEST_COSMOS_ENDPOINT every one of them reports
+  # as skipped and this job passes having checked nothing. So the vNext
+  # emulator runs beside it, as apifunctionapp-tests/README.md runs it locally.
   api:
     runs-on: ubuntu-latest
+    services:
+      cosmos:
+        image: mcr.microsoft.com/cosmosdb/linux/azure-cosmos-emulator:vnext-preview
+        ports:
+          - 8081:8081 # the gateway the tests talk to
+          - 8080:8080 # its readiness probe
+    env:
+      GYM_TEST_COSMOS_ENDPOINT: http://localhost:8081
     steps:
       - uses: actions/checkout@v7
 
@@ -24,6 +35,17 @@ jobs:
           dotnet-version: '10.0.x'
           cache: true
           cache-dependency-path: apifunctionapp/packages.lock.json
+
+      # A service container counts as started well before the emulator serves.
+      - name: Wait for the Cosmos emulator
+        run: |
+          for _ in $(seq 60); do
+            curl -sf -o /dev/null http://localhost:8080/ready && exit 0
+            sleep 2
+          done
+          echo "::error::The Cosmos emulator was not ready after two minutes."
+          docker logs "${{ job.services.cosmos.id }}" 2>&1 | tail -50
+          exit 1
 
       - name: Test
         run: dotnet test apifunctionapp/ApiFunctionApp.slnx -c Release

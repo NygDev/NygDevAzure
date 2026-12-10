@@ -8,7 +8,9 @@ throwaway container. The container uses the same opt-in indexing policy as
 `terraform/db.tf`.
 
 If `GYM_TEST_COSMOS_ENDPOINT` is not set, every test reports as skipped, so a
-plain `dotnet test` stays green on a machine with no emulator.
+plain `dotnet test` stays green on a machine with no emulator. The PR build
+(`.github/workflows/pr-build.yml`) runs the emulator below as a service
+container and sets it, so on a pull request they run.
 
 ## Running them
 
