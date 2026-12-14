@@ -131,7 +131,7 @@ model {
   // =======================================================================
 
   api = function-app 'API' {
-    technology '.NET 10 isolated — Flex Consumption'
+    technology '.NET 11 isolated — Flex Consumption'
     description '
       func-nygdev-api. The training log and nothing else since the split:
       blocks, sessions, sets and saved day templates, plus the exercises,
@@ -168,7 +168,7 @@ model {
   }
 
   integrations = function-app 'Integrations' {
-    technology '.NET 10 isolated — Flex Consumption'
+    technology '.NET 11 isolated — Flex Consumption'
     description '
       func-nygdev-integrations. Everything that feeds the estate from outside
       it, split off from the API so that app could have its gate turned on.

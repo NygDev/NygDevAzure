@@ -6,6 +6,10 @@ updates:
   # Azure SDKs, Functions Worker, Cosmos, OpenTelemetry, xunit.
   - package-ecosystem: nuget
     directories:
+      # global.json pins Azure.Functions.Sdk, the project SDK both function
+      # apps build with (msbuild-sdks rather than Sdk="...@version", because
+      # the SDK's generated extensions project resolves it from there too).
+      - /
       - /apifunctionapp
       - /apifunctionapp-tests
       - /integrationsfunctionapp
