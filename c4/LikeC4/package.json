@@ -11,7 +11,7 @@
     "export:png": "likec4 export png -o ./png"
   },
   "devDependencies": {
-    "@types/node": "^26.6.11",
+    "@types/node": "^26.6.12",
     "likec4": "^1.61.1",
     "typescript": "^7.0.2"
   }
