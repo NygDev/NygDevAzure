@@ -244,6 +244,16 @@ public sealed class GymStore(Container container)
     private const int MaxCountAttempts = 3;
 
     /// <summary>
+    /// How many passes a block delete makes before giving up on a block that
+    /// keeps changing under it.
+    ///
+    /// The same reasoning as the count above: each pass that has to start
+    /// again is a session written in that block while it was being deleted,
+    /// so three in a row is somebody training in it, not bad luck.
+    /// </summary>
+    private const int MaxDeleteAttempts = 3;
+
+    /// <summary>
     /// How many sessions one calendar date may hold before the API stops
     /// suffixing and says so.
     ///
@@ -704,108 +714,196 @@ public sealed class GymStore(Container container)
     /// counters with the block and would not need it; an interrupted one leaves
     /// a block that still lists, and without the patch it would list with the
     /// count it had before the delete started.
+    ///
+    /// <b>Every write is guarded on the block's ETag</b>, chained from one
+    /// batch to the next: the first batch carries the ETag the block was read
+    /// under before its sessions were listed, each later one the ETag the
+    /// previous patch left, and the final delete of the block the last of them.
+    /// That is what closes the gap between listing the sessions and deleting
+    /// the block. Start writes the block — the session and its
+    /// <c>sessionCount</c> going up are one batch — so a workout started on
+    /// another device in that gap used to survive the cascade, filed under a
+    /// block about to stop existing: unreachable from every list that reads a
+    /// block's sessions, and still paid for. Now anything that writes the block
+    /// in between fails the next batch with a 412 and nothing in it applies,
+    /// and the cascade reads the block again, lists its sessions again and
+    /// carries on from there. A session deleted under it — a 404 on one of its
+    /// deletes — is the same story and gets the same answer.
+    ///
+    /// Bounded at <see cref="MaxDeleteAttempts"/> passes, because a block that
+    /// keeps changing is a workout being logged into it right now. Then it is a
+    /// 412 like <see cref="DeleteSessionAsync"/>'s, with whatever was already
+    /// deleted staying deleted — the same state an interrupted cascade leaves,
+    /// and finished the same way, by retrying.
     /// </summary>
     public async Task<MesocycleDeletion> DeleteMesocycleAsync(
         string objectId,
         string mesoId,
         CancellationToken cancellationToken)
     {
-        if (await ReadMesocycleAsync(objectId, mesoId, cancellationToken) is null)
-        {
-            return MesocycleDeletion.NotFound;
-        }
-
-        var sessionIds = new List<string>();
-        var submitted = new List<bool>();
-
-        await RunQueryAsync(
-            objectId,
-            new QueryDefinition(SessionIdsQuery)
-                .WithParameter("@type", GymIds.SessionType)
-                .WithParameter("@mesoId", mesoId),
-            $"Reading the sessions of mesocycle {mesoId} failed.",
-            document =>
-            {
-                sessionIds.Add(GymDocument.String(document, "id"));
-                submitted.Add(GymDocument.String(document, "status") == GymSession.Submitted);
-            },
-            cancellationToken);
-
         var partition = new PartitionKey(objectId);
+        var mesoDocumentId = GymIds.Mesocycle(mesoId);
         const int sessionsPerBatch = MaxBatchOperations - 1;
 
-        for (var offset = 0; offset < sessionIds.Count; offset += sessionsPerBatch)
-        {
-            // Indexed rather than Skip().Take().ToArray(): that form re-walks
-            // the list from the front for every chunk and allocates the chunk
-            // to walk it, which on a full block — 480 sessions, five batches —
-            // is work bought for nothing.
-            var length = Math.Min(sessionsPerBatch, sessionIds.Count - offset);
-            var batch = container.CreateTransactionalBatch(partition);
-            var submittedInBatch = 0;
+        // Across passes: a pass that loses a race keeps what its earlier
+        // batches deleted, and the count the endpoint answers with is all of it.
+        var deleted = 0;
 
-            for (var i = offset; i < offset + length; i++)
+        for (var attempt = 0; attempt < MaxDeleteAttempts; attempt++)
+        {
+            if (await PointReadAsync(objectId, mesoDocumentId, Mesocycle.Read, cancellationToken)
+                is not (_, var etag))
             {
-                batch.DeleteItem(sessionIds[i]);
-                submittedInBatch += submitted[i] ? 1 : 0;
+                // On a later pass this is a second delete of the same block —
+                // a resend racing the original — finishing first. The block is
+                // gone either way, and this call did part of the work.
+                return attempt == 0 ? MesocycleDeletion.NotFound : new MesocycleDeletion(true, deleted, null);
             }
 
-            batch.PatchItem(GymIds.Mesocycle(mesoId), CountChange(-length, -submittedInBatch));
+            var sessionIds = new List<string>();
+            var submitted = new List<bool>();
 
-            using var response = await batch.ExecuteAsync(cancellationToken);
-
-            if (!response.IsSuccessStatusCode)
-            {
-                throw Failure(
-                    response,
-                    $"Deleting {length} sessions of mesocycle {mesoId} failed. The block "
-                    + "itself is untouched, so nothing is orphaned and the delete can be retried.");
-            }
-        }
-
-        // Deleting the block you are standing in has to leave the pointer
-        // somewhere real. The newest remaining block is the least surprising
-        // answer — it is the one the list shows first — and when there is none
-        // the property comes off entirely, which is the first-run state every
-        // screen already handles.
-        var currentMesoId = await ReadCurrentMesoIdAsync(objectId, cancellationToken);
-        var repointing = currentMesoId == mesoId;
-        string? newCurrent = null;
-
-        if (repointing)
-        {
             await RunQueryAsync(
                 objectId,
-                new QueryDefinition(NewestOtherMesocycleQuery)
-                    .WithParameter("@type", GymIds.MesocycleType)
-                    .WithParameter("@exceptId", GymIds.Mesocycle(mesoId)),
-                "Finding the block to repoint the user at failed.",
-                document => newCurrent = GymIds.StripMesocyclePrefix(GymDocument.String(document, "id")),
+                new QueryDefinition(SessionIdsQuery)
+                    .WithParameter("@type", GymIds.SessionType)
+                    .WithParameter("@mesoId", mesoId),
+                $"Reading the sessions of mesocycle {mesoId} failed.",
+                document =>
+                {
+                    sessionIds.Add(GymDocument.String(document, "id"));
+                    submitted.Add(GymDocument.String(document, "status") == GymSession.Submitted);
+                },
                 cancellationToken);
+
+            var raced = false;
+
+            for (var offset = 0; offset < sessionIds.Count; offset += sessionsPerBatch)
+            {
+                // Indexed rather than Skip().Take().ToArray(): that form
+                // re-walks the list from the front for every chunk and
+                // allocates the chunk to walk it, which on a full block — 480
+                // sessions, five batches — is work bought for nothing.
+                var length = Math.Min(sessionsPerBatch, sessionIds.Count - offset);
+                var batch = container.CreateTransactionalBatch(partition);
+                var submittedInBatch = 0;
+
+                for (var i = offset; i < offset + length; i++)
+                {
+                    batch.DeleteItem(sessionIds[i]);
+                    submittedInBatch += submitted[i] ? 1 : 0;
+                }
+
+                batch.PatchItem(
+                    mesoDocumentId,
+                    CountChange(-length, -submittedInBatch),
+                    new TransactionalBatchPatchItemRequestOptions { IfMatchEtag = etag });
+
+                using var response = await batch.ExecuteAsync(cancellationToken);
+
+                if (!response.IsSuccessStatusCode)
+                {
+                    if (LostRace(response))
+                    {
+                        raced = true;
+                        break;
+                    }
+
+                    throw Failure(
+                        response,
+                        $"Deleting {length} sessions of mesocycle {mesoId} failed. The block "
+                        + "itself is untouched, so nothing is orphaned and the delete can be retried.");
+                }
+
+                deleted += length;
+
+                // The patch is the batch's last operation, and the ETag it left
+                // is the block as this cascade knows it — what the next write
+                // is guarded on.
+                etag = response[length].ETag;
+            }
+
+            if (raced)
+            {
+                continue;
+            }
+
+            // Deleting the block you are standing in has to leave the pointer
+            // somewhere real. The newest remaining block is the least
+            // surprising answer — it is the one the list shows first — and
+            // when there is none the property comes off entirely, which is the
+            // first-run state every screen already handles.
+            var currentMesoId = await ReadCurrentMesoIdAsync(objectId, cancellationToken);
+            var repointing = currentMesoId == mesoId;
+            string? newCurrent = null;
+
+            if (repointing)
+            {
+                await RunQueryAsync(
+                    objectId,
+                    new QueryDefinition(NewestOtherMesocycleQuery)
+                        .WithParameter("@type", GymIds.MesocycleType)
+                        .WithParameter("@exceptId", mesoDocumentId),
+                    "Finding the block to repoint the user at failed.",
+                    document => newCurrent = GymIds.StripMesocyclePrefix(GymDocument.String(document, "id")),
+                    cancellationToken);
+            }
+
+            var final = container.CreateTransactionalBatch(partition);
+            final.DeleteItem(mesoDocumentId, new TransactionalBatchItemRequestOptions { IfMatchEtag = etag });
+
+            using var pointer = repointing ? SerializeUser(objectId, newCurrent) : null;
+
+            if (pointer is not null)
+            {
+                final.UpsertItemStream(pointer);
+            }
+
+            using var finalResponse = await final.ExecuteAsync(cancellationToken);
+
+            if (finalResponse.IsSuccessStatusCode)
+            {
+                return new MesocycleDeletion(true, deleted, newCurrent);
+            }
+
+            if (!LostRace(finalResponse))
+            {
+                throw Failure(
+                    finalResponse,
+                    $"Removing mesocycle {mesoId} failed after {deleted} of its sessions were "
+                    + "deleted. The block is still there and still current; retrying the delete "
+                    + "finishes it.");
+            }
         }
 
-        var final = container.CreateTransactionalBatch(partition);
-        final.DeleteItem(GymIds.Mesocycle(mesoId));
+        throw new CosmosException(
+            $"Deleting mesocycle {mesoId} failed: the block changed {MaxDeleteAttempts} times while it "
+            + "was being deleted, which is a workout being logged into it on another device. The "
+            + $"{deleted} sessions deleted so far stay deleted and the block is still there; try again.",
+            HttpStatusCode.PreconditionFailed,
+            subStatusCode: 0,
+            activityId: string.Empty,
+            requestCharge: 0);
+    }
 
-        using var pointer = repointing ? SerializeUser(objectId, newCurrent) : null;
-
-        if (pointer is not null)
+    /// <summary>
+    /// Whether a failed batch failed because something else wrote first —
+    /// a guard's ETag gone stale, or a document it meant to delete already
+    /// deleted — rather than because the write itself was refused. Nothing in
+    /// the batch applied either way; the difference is that reading again and
+    /// trying again can succeed.
+    /// </summary>
+    private static bool LostRace(TransactionalBatchResponse response)
+    {
+        for (var i = 0; i < response.Count; i++)
         {
-            final.UpsertItemStream(pointer);
+            if (response[i].StatusCode is HttpStatusCode.PreconditionFailed or HttpStatusCode.NotFound)
+            {
+                return true;
+            }
         }
 
-        using var finalResponse = await final.ExecuteAsync(cancellationToken);
-
-        if (!finalResponse.IsSuccessStatusCode)
-        {
-            throw Failure(
-                finalResponse,
-                $"Removing mesocycle {mesoId} failed after its {sessionIds.Count} sessions were "
-                + "deleted. The block is still there and still current; retrying the delete "
-                + "finishes it.");
-        }
-
-        return new MesocycleDeletion(true, sessionIds.Count, newCurrent);
+        return false;
     }
 
     // -----------------------------------------------------------------------
@@ -1557,9 +1655,10 @@ public sealed class GymStore(Container container)
     ///
     /// A block that is not there is the one case where the counters are
     /// dropped rather than the write refused. That is a session left behind by
-    /// a block delete it raced, and refusing to delete or submit it would make
-    /// it impossible to clean up; with no block, there is nothing to count
-    /// against. Start does not come through here, because a session started
+    /// a block delete it raced — which the delete now guards against, but one
+    /// that ran before it did can have left one — and refusing to delete or
+    /// submit it would make it impossible to clean up; with no block, there is
+    /// nothing to count against. Start does not come through here, because a session started
     /// in a block that has gone should not exist at all.
     ///
     /// A freestanding session — a null <paramref name="mesoId"/> — has no block

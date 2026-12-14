@@ -353,6 +353,18 @@ operations and a block can hold up to 480 sessions, ten to a date across 48
 cells. Each batch is atomic; the sequence is resumable, which the ordering
 above is what makes acceptable.
 
+**A workout started mid-delete goes with the block.** Starting one writes the
+block — the session and its `sessionCount` going up are one batch — so every
+batch of the cascade, and the final delete of the block itself, is guarded on
+the ETag the block had when its sessions were listed, each batch handing the
+next the ETag its own patch left. Anything else that writes the block in
+between fails the next batch with nothing applied, and the cascade lists the
+sessions again and carries on. Without the guard, a Start landing after the
+list survived the cascade as a session filed under a block that no longer
+exists, which no list of a block's sessions can reach. Three passes, then a
+**502 `storage_error`** that says a workout is being logged into the block;
+what was deleted stays deleted, and retrying finishes it once nobody is.
+
 ### Day templates
 
 A template is `{id, name, plan}`, where `plan` is exactly what a day's is —
