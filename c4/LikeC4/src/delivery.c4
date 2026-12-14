@@ -29,7 +29,7 @@ model {
 
       srcApi = source-files 'apifunctionapp/**' {
         technology 'C# / .NET 10 isolated worker'
-        description 'The gym routes — blocks, sessions, sets, saved day templates, and the exercises, favourites and profile each person keeps — and nothing else since the split. Tested by apifunctionapp-tests/, which runs against the Cosmos emulator'
+        description 'The gym routes — blocks, sessions, sets, saved day templates, and the exercises, favourites, gyms, swaps and profile each person keeps — and nothing else since the split. Tested by apifunctionapp-tests/, which runs against the Cosmos emulator'
       }
 
       srcIntegrations = source-files 'integrationsfunctionapp/**' {

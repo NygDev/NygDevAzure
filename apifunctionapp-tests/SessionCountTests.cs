@@ -274,6 +274,64 @@ public sealed class SessionCountTests(CosmosFixture cosmos) : IClassFixture<Cosm
         Assert.Equal((remaining, 0), await ListedCountsAsync(mesoId));
     }
 
+    [CosmosFact]
+    public async Task A_start_racing_the_end_of_a_block_delete_goes_with_the_block()
+    {
+        var mesoId = await NewBlockAsync();
+        await StartAsync(mesoId, Day);
+
+        // After the cascade has listed and deleted the one session, and just
+        // before the block itself goes: a workout started on another device.
+        var batches = 0;
+        cosmos.Interceptor.Before(
+            request => Interceptor.IsBatch(request) && ++batches == 2,
+            () => StartAsync(mesoId, Day.AddDays(1)));
+
+        var deletion = await Store.DeleteMesocycleAsync(objectId, mesoId, default);
+
+        Assert.True(deletion.Found);
+        Assert.Equal(2, deletion.SessionsDeleted);
+        Assert.Null(await Store.ReadMesocycleAsync(objectId, mesoId, default));
+        Assert.Null(await cosmos.ReadRawAsync(objectId, GymSessionId(Day)));
+        Assert.Null(await cosmos.ReadRawAsync(objectId, GymSessionId(Day.AddDays(1))));
+    }
+
+    [CosmosFact]
+    public async Task A_start_racing_a_block_delete_mid_cascade_goes_with_the_block()
+    {
+        var mesoId = await NewBlockAsync();
+        await StartAsync(mesoId, Day);
+
+        // Between the cascade listing the sessions and deleting them, so the
+        // first batch is the one that finds the block changed.
+        cosmos.Interceptor.Before(Interceptor.IsBatch, () => StartAsync(mesoId, Day.AddDays(1)));
+
+        var deletion = await Store.DeleteMesocycleAsync(objectId, mesoId, default);
+
+        Assert.True(deletion.Found);
+        Assert.Equal(2, deletion.SessionsDeleted);
+        Assert.Null(await Store.ReadMesocycleAsync(objectId, mesoId, default));
+        Assert.Null(await cosmos.ReadRawAsync(objectId, GymSessionId(Day.AddDays(1))));
+    }
+
+    [CosmosFact]
+    public async Task A_block_delete_that_keeps_losing_the_race_stops_and_leaves_the_counts_right()
+    {
+        var mesoId = await NewBlockAsync();
+        StartBeforeEachBatch(3, mesoId, Day);
+
+        var failure = await Assert.ThrowsAsync<CosmosException>(
+            () => Store.DeleteMesocycleAsync(objectId, mesoId, default));
+
+        Assert.Equal(HttpStatusCode.PreconditionFailed, failure.StatusCode);
+
+        // Every pass lost before its batch applied, so nothing was deleted —
+        // the block stands, holding the three workouts started under it.
+        Assert.NotNull(await Store.ReadMesocycleAsync(objectId, mesoId, default));
+        Assert.Equal((3, 0), await ListedCountsAsync(mesoId));
+        Assert.Equal(new MesocycleCounts(3, 0, Verified: true), await StoredCountsAsync(mesoId));
+    }
+
     private async Task<string> NewBlockAsync() =>
         (await Store.CreateMesocycleAsync(
             objectId,
@@ -298,6 +356,26 @@ public sealed class SessionCountTests(CosmosFixture cosmos) : IClassFixture<Cosm
         {
             Assert.NotNull((await StartAsync(mesoId, Day.AddDays(i))).Session);
         }
+    }
+
+    /// <summary>
+    /// A workout started in the block just before each of the next
+    /// <paramref name="count"/> batches, one date apart. Each hook is added
+    /// only once the previous one's Start has gone out, so a Start's own batch
+    /// never sets off the next — they land in front of the delete's batches.
+    /// </summary>
+    private void StartBeforeEachBatch(int count, string mesoId, DateOnly date)
+    {
+        if (count == 0)
+        {
+            return;
+        }
+
+        cosmos.Interceptor.Before(Interceptor.IsBatch, async () =>
+        {
+            Assert.NotNull((await StartAsync(mesoId, date)).Session);
+            StartBeforeEachBatch(count - 1, mesoId, date.AddDays(1));
+        });
     }
 
     /// <summary>A block as this app wrote one before the counters: no counter properties at all.</summary>

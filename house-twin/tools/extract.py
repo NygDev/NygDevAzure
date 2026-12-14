@@ -1,6 +1,6 @@
 # Step 1: threshold the plan scans and keep only thick strokes (walls).
 # Run from the project root.
-import cv2, numpy as np, json, os
+import cv2, numpy as np, os
 os.makedirs("build/shots",exist_ok=True)   # build/ is not in git
 def mask(path, box):
     g=cv2.imread(path,0)

@@ -10,14 +10,14 @@ namespace ApiFunctionApp.Gym;
 /// Pays the Cosmos client's first-call costs at worker startup, while nobody is
 /// waiting on them.
 ///
-/// The gym front end pings this app without a token on every app open, and
-/// Easy Auth answers that 401 before any function runs — no invocation,
-/// nothing billed. It still starts an instance, and the host starts this
-/// worker with it, because it asks the worker which functions exist. What the
-/// ping cannot reach is anything built on first use: the CosmosClient, its
-/// managed-identity token and the container's metadata were all still paid
-/// for inside the first real request — the one the Today screen is waiting on,
-/// billed by the 100 ms past its first second, on a quarter of a core.
+/// The gym front end pings this app without a token on every app open, at
+/// <c>/api/health</c> — the one route Easy Auth lets through (see Health.cs),
+/// answered 204 by a function that reads nothing. That starts an instance, and
+/// the host starts this worker with it. What the ping cannot reach is anything
+/// built on first use: the CosmosClient, its managed-identity token and the
+/// container's metadata were all still paid for inside the first real
+/// request — the one the Today screen is waiting on, billed by the 100 ms past
+/// its first second, on a quarter of a core.
 ///
 /// This moves that work into the gap between the worker starting and that
 /// request arriving, which is usually MSAL still signing in in the browser. It

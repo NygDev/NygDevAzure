@@ -183,11 +183,16 @@ internal static class GymRequests
     /// new name silently ignored.
     ///
     /// Every field but the name is optional. The vocabularies — the eight
-    /// groups, the fifteen muscles, the equipment list — are the shipped
-    /// library's and are not checked here: this API has never read the library,
-    /// and a value outside them is a description that matches nothing, which is
-    /// the library's own rule for a misspelled muscle. The client offers them
-    /// as choices rather than a text field.
+    /// groups, the fifteen muscles, the equipment list, the kit, the movement
+    /// patterns — are the shipped library's and are not checked here: this API
+    /// has never read the library, and a value outside them is a description
+    /// that matches nothing, which is the library's own rule for a misspelled
+    /// muscle. The client offers them as choices rather than a text field.
+    ///
+    /// <c>load</c> is the exception, checked against
+    /// <see cref="CustomExercise.Loads"/>: it decides what every weight logged
+    /// on the exercise means, so a misspelling that quietly read as the
+    /// equipment's default would misstate a whole history.
     /// </summary>
     public static bool TryReadExercise(
         JsonElement body,
@@ -211,7 +216,35 @@ internal static class GymRequests
                 GymLimits.MaxMusclesPerExercise,
                 GymLimits.MaxTagLength,
                 out var muscles,
-                out error))
+                out error,
+                whyShort: "what it is for, main one first, not everything that works during it.")
+            || !GymJson.TryReadOptionalString(body, "pattern", GymLimits.MaxTagLength, out var pattern, out error)
+            || !GymJson.TryReadStringList(
+                body,
+                "needs",
+                GymLimits.MaxNeedsPerExercise,
+                GymLimits.MaxTagLength,
+                out var needs,
+                out error,
+                whyShort: "everything it takes, not every piece of kit in the gym.")
+            || !GymJson.TryReadOptionalString(body, "load", GymLimits.MaxTagLength, out var load, out error)
+            || !GymJson.TryReadOptionalBool(body, "perSide", out var perSide, out error)
+            || !GymJson.TryReadStringList(
+                body,
+                "alternatives",
+                GymLimits.MaxAlternativesPerExercise,
+                GymLimits.MaxExerciseNameLength,
+                out var alternatives,
+                out error,
+                whyShort: "the best few stand-ins, best first, not everything that would do.")
+            || !GymJson.TryReadStringList(
+                body,
+                "cues",
+                GymLimits.MaxCuesPerExercise,
+                GymLimits.MaxCueLength,
+                out var cues,
+                out error,
+                whyShort: "a few things to think about mid-set, not a manual."))
         {
             return false;
         }
@@ -226,7 +259,209 @@ internal static class GymRequests
             return false;
         }
 
-        exercise = new CustomExercise(GymIds.Exercise(name), name, equipment, group, muscles, variationOf);
+        // The same, one tier along: an exercise cannot stand in for itself.
+        if (alternatives.FirstOrDefault(other => string.Equals(other, name, StringComparison.OrdinalIgnoreCase))
+            is { } itself)
+        {
+            error = $"'alternatives' names '{itself}', which is this exercise. Name what to do "
+                + "instead of it when it is taken.";
+            return false;
+        }
+
+        if (load is not null && !CustomExercise.Loads.Contains(load, StringComparer.Ordinal))
+        {
+            error = $"'load' is '{load}', expected one of {string.Join(", ", CustomExercise.Loads)}, "
+                + "or null for the equipment's usual.";
+            return false;
+        }
+
+        exercise = new CustomExercise(
+            GymIds.Exercise(name),
+            name,
+            equipment,
+            group,
+            muscles,
+            variationOf,
+            pattern,
+            needs,
+            load,
+            perSide,
+            alternatives,
+            cues);
+        return true;
+    }
+
+    /// <summary>
+    /// <c>PUT /api/gym/gyms</c> — the gyms the user trains at, whole.
+    ///
+    /// Whole for the reason favourites are: the screen that edits them holds
+    /// the list, the request is its own retry, and two devices editing at once
+    /// is a preference to tick again rather than anything logged. The field is
+    /// required, so a malformed body cannot clear every gym.
+    ///
+    /// Each gym is a name and the kit it has. The name is unique ignoring case,
+    /// because it is what the phone remembers as the gym you are standing in;
+    /// the kit words are not checked against the library, for the reason
+    /// muscles are not. An empty list is a gym with nothing in it — a park —
+    /// and is allowed: it is somewhere only bodyweight work can be done.
+    /// </summary>
+    public static bool TryReadGyms(
+        JsonElement body,
+        out IReadOnlyList<SavedGym> gyms,
+        out string error)
+    {
+        gyms = [];
+
+        if (!body.TryGetProperty("gyms", out var property) || property.ValueKind != JsonValueKind.Array)
+        {
+            error = "'gyms' is missing or is not an array. Send the whole list, [] to clear it.";
+            return false;
+        }
+
+        var read = new List<SavedGym>();
+
+        foreach (var element in property.EnumerateArray())
+        {
+            var at = read.Count;
+
+            if (element.ValueKind != JsonValueKind.Object)
+            {
+                error = $"gyms[{at}] is {element.ValueKind}, expected an object with 'name' and 'has'.";
+                return false;
+            }
+
+            if (!GymJson.TryReadString(element, "name", GymLimits.MaxLabelLength, out var name, out error))
+            {
+                error = $"gyms[{at}]: {error}";
+                return false;
+            }
+
+            if (!element.TryGetProperty("has", out var has) || has.ValueKind != JsonValueKind.Array)
+            {
+                error = $"gyms[{at}] ('{name}') has no 'has' array. Send the kit it has, [] for none.";
+                return false;
+            }
+
+            if (!GymJson.TryReadStringList(
+                    element,
+                    "has",
+                    GymLimits.MaxKitPerGym,
+                    GymLimits.MaxTagLength,
+                    out var kit,
+                    out error,
+                    whyShort: "a bound on a client sending every word it knows, not on any gym."))
+            {
+                error = $"gyms[{at}] ('{name}'): {error}";
+                return false;
+            }
+
+            if (read.Any(gym => string.Equals(gym.Name, name, StringComparison.OrdinalIgnoreCase)))
+            {
+                error = $"'gyms' names '{name}' twice. A gym's name is how the phone remembers where "
+                    + "you are, so two of them cannot share one, ignoring case.";
+                return false;
+            }
+
+            read.Add(new SavedGym(name, kit));
+        }
+
+        if (read.Count > GymLimits.MaxGyms)
+        {
+            error = $"'gyms' has {read.Count} entries, over the {GymLimits.MaxGyms} allowed.";
+            return false;
+        }
+
+        gyms = read;
+        error = string.Empty;
+        return true;
+    }
+
+    /// <summary>
+    /// <c>PUT /api/gym/swaps</c> — the user's own swaps, whole: for each
+    /// exercise that has some, what to go to when it is taken, best first.
+    ///
+    /// Whole, and required, for the reasons the gyms are. An exercise appears
+    /// once, ignoring case; its list is one to
+    /// <see cref="GymLimits.MaxSwapsPerExercise"/> names, none of them the
+    /// exercise itself. An exercise with no swaps is left out rather than sent
+    /// with an empty list, so an empty one is refused: it is a client that
+    /// meant to remove the entry, or one that lost the names it meant to send.
+    /// </summary>
+    public static bool TryReadSwaps(
+        JsonElement body,
+        out IReadOnlyList<SwapPreference> swaps,
+        out string error)
+    {
+        swaps = [];
+
+        if (!body.TryGetProperty("swaps", out var property) || property.ValueKind != JsonValueKind.Array)
+        {
+            error = "'swaps' is missing or is not an array. Send the whole list, [] to clear it.";
+            return false;
+        }
+
+        var read = new List<SwapPreference>();
+
+        foreach (var element in property.EnumerateArray())
+        {
+            var at = read.Count;
+
+            if (element.ValueKind != JsonValueKind.Object)
+            {
+                error = $"swaps[{at}] is {element.ValueKind}, expected an object with 'exerciseName' and 'to'.";
+                return false;
+            }
+
+            if (!GymJson.TryReadString(element, "exerciseName", GymLimits.MaxExerciseNameLength, out var name, out error))
+            {
+                error = $"swaps[{at}]: {error}";
+                return false;
+            }
+
+            if (!GymJson.TryReadStringList(
+                    element,
+                    "to",
+                    GymLimits.MaxSwapsPerExercise,
+                    GymLimits.MaxExerciseNameLength,
+                    out var to,
+                    out error,
+                    whyShort: "the few you go to first, not everything that would do."))
+            {
+                error = $"swaps[{at}] ('{name}'): {error}";
+                return false;
+            }
+
+            if (to.Count == 0)
+            {
+                error = $"swaps[{at}] ('{name}') has no 'to'. An exercise with no swaps of your own is "
+                    + "left out of the list rather than sent empty.";
+                return false;
+            }
+
+            if (to.FirstOrDefault(other => string.Equals(other, name, StringComparison.OrdinalIgnoreCase))
+                is { } itself)
+            {
+                error = $"swaps[{at}] swaps '{name}' for '{itself}', which is itself.";
+                return false;
+            }
+
+            if (read.Any(swap => string.Equals(swap.ExerciseName, name, StringComparison.OrdinalIgnoreCase)))
+            {
+                error = $"'swaps' names '{name}' twice. Send one list per exercise.";
+                return false;
+            }
+
+            read.Add(new SwapPreference(name, to));
+        }
+
+        if (read.Count > GymLimits.MaxSwapLists)
+        {
+            error = $"'swaps' has {read.Count} exercises, over the {GymLimits.MaxSwapLists} allowed.";
+            return false;
+        }
+
+        swaps = read;
+        error = string.Empty;
         return true;
     }
 
@@ -373,22 +608,14 @@ internal static class GymRequests
                 }
             }
 
-            if (body.TryGetProperty("exercises", out var seed)
-                && seed.ValueKind == JsonValueKind.Array
-                && seed.GetArrayLength() > GymLimits.MaxPlannedPerDay)
-            {
-                error = $"'exercises' has {seed.GetArrayLength()} names, over the "
-                    + $"{GymLimits.MaxPlannedPerDay} a day can plan.";
-                return false;
-            }
-
             return GymJson.TryReadStringList(
                 body,
                 "exercises",
                 GymLimits.MaxPlannedPerDay,
                 GymLimits.MaxExerciseNameLength,
                 out exercises,
-                out error);
+                out error,
+                whyShort: "the most a day can plan.");
         }
 
         if (body.TryGetProperty("exercises", out var unwanted) && unwanted.ValueKind != JsonValueKind.Null)
@@ -979,6 +1206,12 @@ internal static class GymJson
     /// A short list of words that may be left off, which reads as empty.
     /// Duplicates are refused rather than dropped: a list that names the same
     /// muscle twice was meant to name a different one.
+    ///
+    /// <paramref name="whyShort"/> finishes the over-length error for a list
+    /// whose limit has a reason worth giving. Three lists come through here —
+    /// an exercise's muscles, the starred exercises and a freestanding start's
+    /// seed — and the limit means something different to each, so the reason
+    /// is the caller's to give rather than this method's to assume.
     /// </summary>
     public static bool TryReadStringList(
         JsonElement body,
@@ -986,7 +1219,8 @@ internal static class GymJson
         int maxCount,
         int maxLength,
         out IReadOnlyList<string> values,
-        out string error)
+        out string error,
+        string? whyShort = null)
     {
         values = [];
         error = string.Empty;
@@ -1002,7 +1236,19 @@ internal static class GymJson
             return false;
         }
 
-        var read = new List<string>();
+        // Counted before anything in it is read. The duplicate check below
+        // compares every entry with every one before it, which is nothing at
+        // these limits and quadratic in whatever a request sends past them.
+        var count = property.GetArrayLength();
+
+        if (count > maxCount)
+        {
+            error = $"'{name}' has {count} entries, over the {maxCount} allowed"
+                + (whyShort is null ? "." : $" — {whyShort}");
+            return false;
+        }
+
+        var read = new List<string>(count);
 
         foreach (var element in property.EnumerateArray())
         {
@@ -1022,13 +1268,6 @@ internal static class GymJson
             }
 
             read.Add(text);
-        }
-
-        if (read.Count > maxCount)
-        {
-            error = $"'{name}' has {read.Count} entries, over the {maxCount} allowed — what it is "
-                + "for, main one first, not everything that works during it.";
-            return false;
         }
 
         values = read;
