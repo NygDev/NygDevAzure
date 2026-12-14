@@ -32,7 +32,7 @@ jobs:
 
       - uses: actions/setup-dotnet@v6
         with:
-          dotnet-version: '10.0.x'
+          dotnet-version: '11.0.x'
           cache: true
           cache-dependency-path: apifunctionapp/packages.lock.json
 
@@ -57,7 +57,7 @@ jobs:
 
       - uses: actions/setup-dotnet@v6
         with:
-          dotnet-version: '10.0.x'
+          dotnet-version: '11.0.x'
 
       - name: Build
         run: dotnet build integrationsfunctionapp/IntegrationsFunctionApp.slnx -c Release

@@ -60,7 +60,7 @@ resource "azurerm_application_insights" "consumption" {
 # why the .NET apps publish ReadyToRun and the PowerShell app carries no Az
 # modules.
 #
-# Both runtimes (PowerShell 7.x and .NET 10 isolated) run on Linux under
+# Both runtimes (PowerShell 7.x and .NET 11 isolated) run on Linux under
 # Flex Consumption.
 # ---------------------------------------------------------------------------
 
@@ -74,7 +74,7 @@ resource "azurerm_service_plan" "flex_ps" {
   tags                = local.common_tags
 }
 
-# Intended for .NET 10 isolated-worker function apps
+# Intended for .NET 11 isolated-worker function apps
 resource "azurerm_service_plan" "flex_dotnet" {
   name                = "asp-nygdev-flex-dotnet"
   resource_group_name = azurerm_resource_group.consumption.name
@@ -158,7 +158,7 @@ resource "azurerm_user_assigned_identity" "api" {
   tags                = local.common_tags
 }
 
-# The API app — .NET 10 isolated on Flex Consumption. The gym logger, and
+# The API app — .NET 11 isolated on Flex Consumption. The gym logger, and
 # since the split nothing else: it reads and writes one user's training block
 # in nygdev-cosmos-db / db / gym. WHOOP and the running
 # dashboard moved to func-nygdev-integrations further down.
@@ -185,7 +185,7 @@ resource "azurerm_function_app_flex_consumption" "api" {
   storage_access_key          = azurerm_storage_account.consumption.primary_access_key
 
   runtime_name    = "dotnet-isolated"
-  runtime_version = "10.0"
+  runtime_version = "11.0"
 
   instance_memory_in_mb  = 512
   maximum_instance_count = 1
@@ -573,7 +573,7 @@ resource "azurerm_user_assigned_identity" "integrations" {
   tags                = local.common_tags
 }
 
-# WHOOP and the running dashboard. .NET 10 isolated on Flex Consumption,
+# WHOOP and the running dashboard. .NET 11 isolated on Flex Consumption,
 # same as the app it was split from — the code is the same code, so the runtime
 # has to be.
 #
@@ -600,7 +600,7 @@ resource "azurerm_function_app_flex_consumption" "integrations" {
   storage_access_key          = azurerm_storage_account.consumption.primary_access_key
 
   runtime_name    = "dotnet-isolated"
-  runtime_version = "10.0"
+  runtime_version = "11.0"
 
   # The same shape as the api app. Worth leaving alone: the on-demand free
   # grant of GB-s and executions applies only while an app has no always-ready
