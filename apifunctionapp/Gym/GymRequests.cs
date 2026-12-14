@@ -211,7 +211,8 @@ internal static class GymRequests
                 GymLimits.MaxMusclesPerExercise,
                 GymLimits.MaxTagLength,
                 out var muscles,
-                out error))
+                out error,
+                tooMany: "what it is for, main one first, not everything that works during it."))
         {
             return false;
         }
@@ -980,13 +981,19 @@ internal static class GymJson
     /// Duplicates are refused rather than dropped: a list that names the same
     /// muscle twice was meant to name a different one.
     /// </summary>
+    /// <param name="tooMany">
+    /// Added to the error for a list over <paramref name="maxCount"/>, where
+    /// the limit itself wants explaining. The muscles list has one; favourites
+    /// share this reader and must not be told about muscles.
+    /// </param>
     public static bool TryReadStringList(
         JsonElement body,
         string name,
         int maxCount,
         int maxLength,
         out IReadOnlyList<string> values,
-        out string error)
+        out string error,
+        string? tooMany = null)
     {
         values = [];
         error = string.Empty;
@@ -1026,8 +1033,8 @@ internal static class GymJson
 
         if (read.Count > maxCount)
         {
-            error = $"'{name}' has {read.Count} entries, over the {maxCount} allowed — what it is "
-                + "for, main one first, not everything that works during it.";
+            error = $"'{name}' has {read.Count} entries, over the {maxCount} allowed"
+                + (tooMany is null ? "." : $" — {tooMany}");
             return false;
         }
 

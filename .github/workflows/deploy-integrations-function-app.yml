@@ -9,6 +9,12 @@ on:
 permissions:
   id-token: write
   contents: read
+# One deploy at a time, the newest last. Two pushes close together, or a
+# push and a Dependabot dispatch, would otherwise race, and whichever
+# package lands second is what runs.
+concurrency:
+  group: deploy-integrations-function-app
+  cancel-in-progress: false
 jobs:
   deploy:
     runs-on: ubuntu-latest
