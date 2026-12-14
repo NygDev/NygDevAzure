@@ -28,6 +28,11 @@ builder.ConfigureFunctionsWebApplication();
 // would be reported twice. Its connection string is read from
 // APPLICATIONINSIGHTS_CONNECTION_STRING, the same app setting the retired
 // Application Insights SDK used, which terraform leaves to the platform.
+//
+// Deliberately no instrumentation beyond that. Unlike the retired SDK, nothing
+// here records outgoing calls, so Cosmos requests do not appear as
+// dependencies in Application Insights; a failing one surfaces through the
+// log line its caller writes instead.
 var telemetry = builder.Services.AddOpenTelemetry()
     .UseFunctionsWorkerDefaults();
 
