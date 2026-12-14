@@ -47,6 +47,15 @@ jobs:
           docker logs "${{ job.services.cosmos.id }}" 2>&1 | tail -50
           exit 1
 
+      # The Functions SDK generates and restores its extensions project in a
+      # hook on the project's own Restore target, which a solution-level
+      # restore never runs. Left to `dotnet test` on the .slnx, the build
+      # falls back to restoring it mid-build and warns (AZFW0108). Restoring
+      # the function app's project first runs the hook; the solution restore
+      # that follows finds it done.
+      - name: Restore
+        run: dotnet restore apifunctionapp/ApiFunctionApp.csproj
+
       - name: Test
         run: dotnet test apifunctionapp/ApiFunctionApp.slnx -c Release
 
@@ -58,6 +67,15 @@ jobs:
       - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: '11.0.x'
+
+      # The Functions SDK generates and restores its extensions project in a
+      # hook on the project's own Restore target, which a solution-level
+      # restore never runs. Left to `dotnet build` on the .slnx, the build
+      # falls back to restoring it mid-build and warns (AZFW0108). Restoring
+      # the function app's project first runs the hook; the solution restore
+      # that follows finds it done.
+      - name: Restore
+        run: dotnet restore integrationsfunctionapp/IntegrationsFunctionApp.csproj
 
       - name: Build
         run: dotnet build integrationsfunctionapp/IntegrationsFunctionApp.slnx -c Release
@@ -90,7 +108,7 @@ jobs:
 
       - uses: hashicorp/setup-terraform@v4
         with:
-          terraform_version: 1.17.1
+          terraform_version: 1.17.3
           terraform_wrapper: false
 
       # The gzipped copies cdn.tf reads, made the same way terraform-apply.yml
