@@ -135,8 +135,8 @@ model {
     description '
       func-nygdev-api. The training log and nothing else since the split:
       blocks, sessions, sets and saved day templates, plus the exercises,
-      favourites and profile each person keeps, read and written a tap at a
-      time by the two gym front ends. Runs as id-nygdev-api, which is how it
+      favourites, gyms, swaps and profile each person keeps, read and written
+      a tap at a time by the two gym front ends. Runs as id-nygdev-api, which is how it
       reaches Cosmos without holding a key or a connection string.
 
       It used to carry the WHOOP sync and the dashboard build as well, and
@@ -258,8 +258,8 @@ model {
       technology 'db/gym — partitioned on /objectId'
       description '
         The training log: blocks, sessions and their sets, saved day
-        templates, and the exercises, favourites and profile each person
-        keeps. Partitioned on the signed-in caller, which is what makes the
+        templates, and the exercises, favourites, gyms, swaps and profile
+        each person keeps. Partitioned on the signed-in caller, which is what makes the
         partition key the tenancy boundary rather than a routing detail.
         Reached by id-nygdev-api alone.
 
