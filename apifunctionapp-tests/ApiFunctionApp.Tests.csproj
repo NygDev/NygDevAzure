@@ -13,14 +13,17 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <IsPackable>false</IsPackable>
+    <!-- xunit.v3 test projects are their own executable host on
+         Microsoft.Testing.Platform, which global.json opts dotnet test into.
+         That is why there is no Microsoft.NET.Test.Sdk or
+         xunit.runner.visualstudio here: both exist only for the VSTest host. -->
+    <OutputType>Exe</OutputType>
     <InvariantGlobalization>true</InvariantGlobalization>
     <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.13.0" />
-    <PackageReference Include="xunit" Version="2.9.3" />
-    <PackageReference Include="xunit.runner.visualstudio" Version="4.0.2" />
+    <PackageReference Include="xunit.v3" Version="4.0.4" />
   </ItemGroup>
 
   <ItemGroup>

@@ -1,4 +1,5 @@
 using System.Net;
+using System.Runtime.CompilerServices;
 using System.Text;
 using Microsoft.Azure.Cosmos;
 using Xunit;
@@ -12,7 +13,12 @@ namespace ApiFunctionApp.Tests;
 /// </summary>
 public sealed class CosmosFactAttribute : FactAttribute
 {
-    public CosmosFactAttribute()
+    // Passed through so a test's source location still points at the test,
+    // not at this attribute.
+    public CosmosFactAttribute(
+        [CallerFilePath] string? sourceFilePath = null,
+        [CallerLineNumber] int sourceLineNumber = -1)
+        : base(sourceFilePath, sourceLineNumber)
     {
         if (string.IsNullOrEmpty(CosmosFixture.Endpoint))
         {
@@ -45,7 +51,7 @@ public sealed class CosmosFixture : IAsyncLifetime
 
     public Container Container { get; private set; } = null!;
 
-    public async Task InitializeAsync()
+    public async ValueTask InitializeAsync()
     {
         if (string.IsNullOrEmpty(Endpoint))
         {
@@ -93,7 +99,7 @@ public sealed class CosmosFixture : IAsyncLifetime
         Container = (await database.CreateContainerAsync(properties)).Container;
     }
 
-    public async Task DisposeAsync()
+    public async ValueTask DisposeAsync()
     {
         if (Container is not null)
         {
@@ -139,7 +145,7 @@ public sealed class CosmosFixture : IAsyncLifetime
 /// </summary>
 public sealed class Interceptor : RequestHandler
 {
-    private readonly object gate = new();
+    private readonly Lock gate = new();
     private readonly List<(Func<RequestMessage, bool> Matches, Func<Task<ResponseMessage?>> Run)> hooks = [];
 
     public static bool IsBatch(RequestMessage request) =>

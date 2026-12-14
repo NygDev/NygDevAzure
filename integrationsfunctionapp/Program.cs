@@ -73,13 +73,18 @@ builder.Logging.AddOpenTelemetry(options => options.IncludeScopes = true);
 //
 // The app runs on a user-assigned identity, which has to be named: an app can
 // carry several, so the platform won't pick one. Terraform supplies the client
-// id. Left unset locally, where the value is null and DefaultAzureCredential
-// falls through to a developer sign-in instead.
+// id, and where it is set that identity is the only credential tried. A
+// DefaultAzureCredential would end up there too, but only after probing the
+// environment and workload-identity credentials first, on every cold start,
+// and when the identity is broken its error would list every credential in the
+// chain rather than say what the managed identity endpoint answered.
+//
+// Unset — a local checkout — DefaultAzureCredential is what finds a developer
+// sign-in (Azure CLI, Visual Studio and the like).
 builder.Services.AddSingleton<TokenCredential>(_ =>
-    new DefaultAzureCredential(new DefaultAzureCredentialOptions
-    {
-        ManagedIdentityClientId = Environment.GetEnvironmentVariable("MANAGED_IDENTITY_CLIENT_ID"),
-    }));
+    Environment.GetEnvironmentVariable("MANAGED_IDENTITY_CLIENT_ID") is { Length: > 0 } clientId
+        ? new ManagedIdentityCredential(ManagedIdentityId.FromUserAssignedClientId(clientId))
+        : new DefaultAzureCredential());
 
 // One CosmosClient for the lifetime of the host — it owns the connection pool
 // and the Entra token cache, so a per-request client would re-authenticate on
