@@ -1,10 +1,22 @@
 name: Terraform Apply
 
-on: workflow_dispatch
+on:
+  workflow_dispatch:
+    inputs:
+      allow_destroy:
+        description: Apply even if the plan destroys or replaces a resource
+        type: boolean
+        default: false
 
 permissions:
   id-token: write
   contents: read
+
+# One apply at a time; a second dispatch waits rather than meeting the first
+# at the state lock.
+concurrency:
+  group: terraform-apply
+  cancel-in-progress: false
 
 jobs:
   apply:
@@ -18,7 +30,6 @@ jobs:
       TF_VAR_entra_owner_objectid: ${{ secrets.ENTRA_OWNER_OBJECTID }}
       TF_VAR_subscription_id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
       TF_VAR_tenant_id: ${{ secrets.AZURE_TENANT_ID }}
-      TF_PLUGIN_CACHE_DIR: ${{ github.workspace }}/.terraform.d/plugin-cache
     steps:
       - uses: actions/checkout@v7
 
@@ -29,9 +40,11 @@ jobs:
           tenant-id: ${{ secrets.AZURE_TENANT_ID }}
           subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
 
+      # The newest Terraform, as init takes the newest azurerm: both float by
+      # choice (see terraform/providers.tf).
       - uses: hashicorp/setup-terraform@v4
         with:
-          terraform_version: 1.17.3
+          terraform_version: latest
           terraform_wrapper: false
 
       - name: 'Retrieve Home IP from Key Vault'
@@ -55,14 +68,6 @@ jobs:
           echo "$SSH_KEY" >> $GITHUB_ENV
           echo "EOF" >> $GITHUB_ENV
 
-      - run: mkdir -p $TF_PLUGIN_CACHE_DIR
-
-      - uses: actions/cache@v6
-        with:
-          path: ${{ env.TF_PLUGIN_CACHE_DIR }}
-          key: ${{ runner.os }}-tf-${{ hashFiles('**/.terraform.lock.hcl') }}
-          restore-keys: ${{ runner.os }}-tf-
-
       # The two gym blobs are uploaded gzipped (see terraform/cdn.tf). The
       # readable JSON in gym/ is the source of truth; this makes the copy
       # terraform uploads and takes content_md5 from. -n drops the name and
@@ -75,17 +80,45 @@ jobs:
             gzip -n -9 -c "gym/$f.json" > "gym/dist/$f.json.gz"
           done
 
+      # No lock file, so this installs the newest azurerm every run. No plugin
+      # cache either: Terraform reuses a cached provider only when a lock file
+      # records its checksum.
       - name: 'Terraform Init'
         working-directory: terraform
         run: terraform init
 
-      - name: 'Terraform Apply'
+      # Planned and applied in two steps so the plan can be checked in between.
+      # Nothing pins the provider, and a release can decide on its own that a
+      # resource has to be replaced; the Cosmos account and its containers hold
+      # the training log, and replacing either loses it. So a plan that
+      # destroys or replaces anything stops the run here, unless it was started
+      # with allow_destroy ticked. Anything else applies unattended, as before.
+      - name: 'Terraform Plan'
         working-directory: terraform
         run: |
-          terraform apply -auto-approve \
+          terraform plan -input=false -out=tfplan \
             -var="home_ip=$HOME_IP" \
             -var="ssh_public_key=$SSH_PUBLIC_KEY" \
             -var="admin_username=${{ secrets.AZURE_VM_USERNAME }}"
+
+      - name: 'Stop if the plan destroys anything'
+        if: ${{ !inputs.allow_destroy }}
+        working-directory: terraform
+        run: |
+          # Addresses only: the plan's JSON holds sensitive values in clear.
+          doomed=$(terraform show -json tfplan | jq -r '
+            .resource_changes[]?
+            | select(.change.actions | index("delete"))
+            | "\(.address) (\(if (.change.actions | length) > 1 then "replace" else "destroy" end))"')
+          if [ -n "$doomed" ]; then
+            while IFS= read -r line; do echo "::error::Would $line"; done <<<"$doomed"
+            echo "Nothing was applied. Read the plan above; if this is intended, run again with allow_destroy ticked."
+            exit 1
+          fi
+
+      - name: 'Terraform Apply'
+        working-directory: terraform
+        run: terraform apply -input=false tfplan
 
       # azurerm_storage_blob cannot set Content-Encoding, so the gzipped CDN
       # JSON gets it here (see terraform/cdn.tf). Runs on every apply because a

@@ -5,6 +5,12 @@ on:
     paths:
       - 'apifunctionapp/**'
       - '.github/workflows/deploy-api-function-app.yml'
+  # Every Monday as well, with nothing pushed. Every package is Version="*",
+  # so a rebuild is what brings a new release in; without one the app would
+  # keep the versions of its last push. 05:17 UTC is off the top of the hour,
+  # where GitHub delays scheduled runs the most.
+  schedule:
+    - cron: '17 5 * * 1'
   workflow_dispatch:
 permissions:
   id-token: write
@@ -22,13 +28,13 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      # The NuGet cache is keyed on the lock file, so a run whose packages did
-      # not change restores from the cache instead of from nuget.org.
+      # No NuGet cache. Every package is Version="*", so each run asks
+      # nuget.org for the newest release anyway, and a cache keyed on the
+      # project file would only grow stale, since the file no longer
+      # changes when a version does.
       - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: '11.0.x'
-          cache: true
-          cache-dependency-path: apifunctionapp/packages.lock.json
 
       - name: Publish
         run: dotnet publish apifunctionapp/ApiFunctionApp.csproj -c Release -o publish

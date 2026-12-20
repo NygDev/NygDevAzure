@@ -33,8 +33,6 @@ jobs:
       - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: '11.0.x'
-          cache: true
-          cache-dependency-path: apifunctionapp/packages.lock.json
 
       # A service container counts as started well before the emulator serves.
       - name: Wait for the Cosmos emulator
@@ -91,16 +89,18 @@ jobs:
 
       - uses: actions/setup-node@v7
         with:
-          node-version: '26'
+          node-version: latest
           cache: npm
-          cache-dependency-path: c4/LikeC4/package-lock.json
+          cache-dependency-path: c4/LikeC4/package.json
 
-      - run: npm ci
+      - run: npm install
       - run: npx likec4 validate
       - run: npx likec4 build -o dist --base /
 
   # No backend and no Azure login: this checks the configuration against the
-  # providers in the lock file, not against what is deployed.
+  # newest Terraform and the newest azurerm (nothing pins either, by choice),
+  # not against what is deployed. A release that breaks the configuration
+  # fails here first, on whichever pull request runs next.
   terraform:
     runs-on: ubuntu-latest
     steps:
@@ -108,7 +108,7 @@ jobs:
 
       - uses: hashicorp/setup-terraform@v4
         with:
-          terraform_version: 1.17.3
+          terraform_version: latest
           terraform_wrapper: false
 
       # The gzipped copies cdn.tf reads, made the same way terraform-apply.yml

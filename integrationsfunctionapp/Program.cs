@@ -188,6 +188,14 @@ builder.Services.AddSingleton(provider => new Lazy<WhoopClient>(() => new WhoopC
     new HttpClient(new SocketsHttpHandler
     {
         PooledConnectionLifetime = TimeSpan.FromMinutes(15),
+
+        // Every body WHOOP sends is JSON — a page of up to 25 scored records,
+        // thousands of them on a backfill — and JSON compresses several times
+        // over. HttpClient sends no Accept-Encoding unless told to, so without
+        // this each page arrives at full size. A response that comes back
+        // uncompressed anyway is read exactly as before, and the timeout still
+        // covers the whole body: it is decompressed while it is buffered.
+        AutomaticDecompression = System.Net.DecompressionMethods.All,
     })
     {
         Timeout = TimeSpan.FromSeconds(30),

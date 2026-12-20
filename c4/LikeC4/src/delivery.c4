@@ -79,12 +79,15 @@ model {
       '
 
       deployC4 = workflow 'Deploy LikeC4' {
-        technology 'deploy-likec4.yml — push to master on c4/LikeC4/**'
+        technology 'deploy-likec4.yml — push to master on c4/LikeC4/**, and every Monday'
         description '
-          Installs from the lockfile, runs likec4 validate (a broken model
+          Installs the newest likec4, runs likec4 validate (a broken model
           fails the run before anything is touched), renders with likec4
           build, then empties $web and uploads dist/ twice — everything as
           no-cache, then assets/* again as immutable.
+
+          No lockfile, by choice: every install takes the newest release, and
+          the Monday run is what brings one in when nothing was pushed.
 
           Concurrency group deploy-likec4 with cancel-in-progress false,
           because the delete-then-upload sequence must not interleave.
@@ -92,12 +95,12 @@ model {
       }
 
       deployApi = workflow 'Deploy API Function App' {
-        technology 'deploy-api-function-app.yml — push to master on apifunctionapp/**'
-        description 'dotnet publish -c Release, then Azure/functions-action@v1 to func-nygdev-api. A build failure stops the run before Azure is touched.'
+        technology 'deploy-api-function-app.yml — push to master on apifunctionapp/**, and every Monday'
+        description 'dotnet publish -c Release, then Azure/functions-action@v1 to func-nygdev-api. A build failure stops the run before Azure is touched. Every package floats to its newest release (Version="*"), and the Monday run is what brings one in when nothing was pushed.'
       }
 
       deployIntegrations = workflow 'Deploy Integrations Function App' {
-        technology 'deploy-integrations-function-app.yml — push to master on integrationsfunctionapp/**'
+        technology 'deploy-integrations-function-app.yml — push to master on integrationsfunctionapp/**, and every Monday'
         description '
           The same two steps against func-nygdev-integrations. A second
           workflow rather than a matrix because the path filters are what
@@ -126,9 +129,9 @@ model {
         technology 'pr-build.yml — every pull request into master'
         description '
           Builds and tests both .NET apps, validates and builds this model,
-          and runs terraform validate against the lock file with no backend —
-          so a pull request shows whether it breaks something before merging
-          deploys it.
+          and runs terraform validate with no backend on the newest Terraform
+          and azurerm — so a pull request shows whether it breaks something
+          before merging deploys it.
 
           Dependabot opens grouped minor-and-patch PRs every Monday; once they
           pass, this merges them and dispatches the deploys whose paths the PR
@@ -142,13 +145,16 @@ model {
         technology 'terraform-apply.yml — workflow_dispatch only'
         description '
           Authenticates with ARM_USE_OIDC, fetches the home IP and the SSH
-          public key at run time, then terraform apply -auto-approve.
+          public key at run time, plans, then applies the saved plan.
 
-          Run by hand rather than on a push: there is no plan step and no
-          approval gate, so dispatching it is the decision point. Everything
-          this configuration manages can be recreated without data loss —
-          the Foundry disk and the Cosmos account are read or adopted, not
-          replaced. State is serialised by a terraform-apply concurrency
+          Run by hand rather than on a push, so dispatching it is the
+          decision point. Every run takes the newest Terraform and azurerm,
+          by choice, and a provider release can decide on its own that a
+          resource has to be replaced. The Cosmos account and its containers
+          hold the training log and replacing either loses it, so a plan that
+          destroys or replaces anything stops the run before it applies,
+          unless it was dispatched with allow_destroy. The Foundry disk is
+          only read. State is serialised by a terraform-apply concurrency
           group.
 
           It also uploads the two gym JSON files, which is why editing an
@@ -221,7 +227,7 @@ model {
   // read with az sshkey show; the edge ends here because that is where it sits.
   github.actions.tfApply -> keyvault 'Reads HomeIP, and the nygdev-ed25519 public key beside it, at run time'
   github.actions.tfApply -> tfstate 'Locks and writes state'
-  github.actions.tfApply -> azurerm 'terraform apply -auto-approve'
+  github.actions.tfApply -> azurerm 'terraform plan, then apply of the saved plan unless it destroys something'
 
   // --- what an apply builds ----------------------------------------------
   azurerm -> rpg 'Creates rpg-vm and its NIC, the public IP, the VNet, subnet and NSG, and attaches the foundrydata disk'

@@ -1,5 +1,9 @@
 # Terraform
 **/.terraform/*
+# The dependency lock file as well: the provider floats to its newest release
+# by choice (see terraform/providers.tf), and a committed lock file would hold
+# every init to the version it recorded.
+.terraform.lock.hcl
 *.tfstate
 *.tfstate.*
 crash.log

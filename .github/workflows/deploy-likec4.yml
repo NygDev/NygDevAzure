@@ -6,6 +6,12 @@ on:
     paths:
       - 'c4/LikeC4/**'
       - '.github/workflows/deploy-likec4.yml'
+  # Every Monday as well, with nothing pushed: package.json asks for the
+  # newest likec4, so a rebuild is what brings a new release to the published
+  # site. 05:17 UTC is off the top of the hour, where GitHub delays scheduled
+  # runs the most.
+  schedule:
+    - cron: '17 5 * * 1'
   workflow_dispatch:
 
 permissions:
@@ -29,15 +35,20 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
+      # The newest Node and, with no lock file (see c4/LikeC4/.npmrc), the
+      # newest of every package: by choice. The npm cache is keyed on
+      # package.json, which no longer changes when a version does, so it is a
+      # head start rather than a mirror; npm still asks the registry for the
+      # newest of everything.
       - uses: actions/setup-node@v7
         with:
-          node-version: '26'
+          node-version: latest
           cache: npm
-          cache-dependency-path: c4/LikeC4/package-lock.json
+          cache-dependency-path: c4/LikeC4/package.json
 
       - name: Install dependencies
         working-directory: ${{ env.PROJECT_DIR }}
-        run: npm ci
+        run: npm install
 
       - name: Validate model
         working-directory: ${{ env.PROJECT_DIR }}

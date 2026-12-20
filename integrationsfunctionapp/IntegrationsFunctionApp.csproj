@@ -25,6 +25,9 @@
     <PublishReadyToRun>true</PublishReadyToRun>
   </PropertyGroup>
 
+  <!-- Version="*" throughout, the newest stable release at every restore, as
+       in apifunctionapp/ApiFunctionApp.csproj, which explains the choice and
+       the two things it leaves alone. -->
   <ItemGroup>
     <!-- Ships the worker telemetry to the same Application Insights resource
          the host writes to, reading APPLICATIONINSIGHTS_CONNECTION_STRING out
@@ -32,19 +35,19 @@
          Azure.Monitor.OpenTelemetry.AspNetCore distro: the distro turns on
          ASP.NET Core instrumentation, and since the host already emits a
          request per invocation, every call would be reported twice. -->
-    <PackageReference Include="Azure.Monitor.OpenTelemetry.Exporter" Version="1.10.0" />
-    <PackageReference Include="Azure.Identity" Version="1.21.0" />
+    <PackageReference Include="Azure.Monitor.OpenTelemetry.Exporter" Version="*" />
+    <PackageReference Include="Azure.Identity" Version="*" />
     <!-- The WHOOP client secret and refresh token live in the nygdev vault;
          the app reads both and writes the refresh token back on every
          rotation, as id-nygdev-integrations. -->
-    <PackageReference Include="Azure.Security.KeyVault.Secrets" Version="4.12.0" />
+    <PackageReference Include="Azure.Security.KeyVault.Secrets" Version="*" />
     <!-- The running dashboard is published as a JSON blob on nygdevcdn, which
          the run.nygard.dev page fetches directly. Written as the app's managed
          identity — the account holds no key this app is given. -->
-    <PackageReference Include="Azure.Storage.Blobs" Version="12.30.2" />
-    <PackageReference Include="Microsoft.Azure.Cosmos" Version="3.65.0" />
-    <PackageReference Include="Microsoft.Azure.Functions.Worker" Version="2.52.0" />
-    <PackageReference Include="Microsoft.Azure.Functions.Worker.Extensions.Http.AspNetCore" Version="2.1.1" />
+    <PackageReference Include="Azure.Storage.Blobs" Version="*" />
+    <PackageReference Include="Microsoft.Azure.Cosmos" Version="*" />
+    <PackageReference Include="Microsoft.Azure.Functions.Worker" Version="*" />
+    <PackageReference Include="Microsoft.Azure.Functions.Worker.Extensions.Http.AspNetCore" Version="*" />
     <!-- The scheduled WHOOP sync and dashboard rebuild. The extension takes a
          blob lease on AzureWebJobsStorage to keep one instance's timer from
          firing while another's is running; terraform does not set that
@@ -52,19 +55,19 @@
          storage account. The lease is scoped to one app, so this must stay the
          only app running these timers: two syncs against one WHOOP refresh
          token would race its rotation. -->
-    <PackageReference Include="Microsoft.Azure.Functions.Worker.Extensions.Timer" Version="4.3.1" />
+    <PackageReference Include="Microsoft.Azure.Functions.Worker.Extensions.Timer" Version="*" />
     <!-- Teaches the OpenTelemetry pipeline about the worker: it activates the
          invocation ActivitySource and stamps the trace context the host
          propagates onto the worker's spans, which is what keeps a function's
          host-side request and its own logs under one operation. -->
-    <PackageReference Include="Microsoft.Azure.Functions.Worker.OpenTelemetry" Version="1.2.0" />
+    <PackageReference Include="Microsoft.Azure.Functions.Worker.OpenTelemetry" Version="*" />
     <!-- Microsoft.Azure.Cosmos still uses Newtonsoft.Json internally and, since
          3.62, requires the consumer to reference it explicitly rather than
          pulling it in transitively. -->
-    <PackageReference Include="Newtonsoft.Json" Version="13.0.4" />
+    <PackageReference Include="Newtonsoft.Json" Version="*" />
     <!-- Brings AddOpenTelemetry() and the hosted service that owns the tracer
          and logger providers, so they are started and flushed with the host. -->
-    <PackageReference Include="OpenTelemetry.Extensions.Hosting" Version="1.22.0" />
+    <PackageReference Include="OpenTelemetry.Extensions.Hosting" Version="*" />
   </ItemGroup>
 
   <ItemGroup>

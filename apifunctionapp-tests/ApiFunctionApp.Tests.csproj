@@ -19,11 +19,12 @@
          xunit.runner.visualstudio here: both exist only for the VSTest host. -->
     <OutputType>Exe</OutputType>
     <InvariantGlobalization>true</InvariantGlobalization>
-    <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
   </PropertyGroup>
 
+  <!-- The newest stable release at every restore, like the app's own
+       packages; see apifunctionapp/ApiFunctionApp.csproj. -->
   <ItemGroup>
-    <PackageReference Include="xunit.v3" Version="4.0.4" />
+    <PackageReference Include="xunit.v3" Version="*" />
   </ItemGroup>
 
   <ItemGroup>

@@ -45,7 +45,7 @@ Always look at `build/shots/` after a change and compare against `source/photos/
   - Loft: `34_…` (Loftstue looking into the dormer), `37_…` and `38_…` (Soverom 4), `42_…` (Soverom 2).
   - Ground floor: `stue-fireplace` (the Stue looking north at the fireplace) and `fireplace-closeup`.
   - `match.json` holds the reference points for `tools/match.py`.
-- `vendor/three.js` is three r147. It is pinned because it's the last version with UMD `examples/js`. The page loads the same version from jsdelivr.
+- `vendor/three.js` is three r147. It is pinned because it's the last version with UMD `examples/js`. The page loads the same version from jsdelivr, with `integrity` hashes of these exact files on both the `<script>` tags (`web/body.part`) and their preloads (`web/head.part`), so a changed CDN copy is blocked instead of run. Changing the version means new hashes in all four places: `openssl dgst -sha384 -binary vendor/three.js/build/three.min.js | openssl base64 -A`, and the same for `OrbitControls.js`.
 
 ## Coordinates and heights
 
