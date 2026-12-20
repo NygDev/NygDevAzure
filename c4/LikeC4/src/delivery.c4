@@ -79,12 +79,15 @@ model {
       '
 
       deployC4 = workflow 'Deploy LikeC4' {
-        technology 'deploy-likec4.yml — push to master on c4/LikeC4/**'
+        technology 'deploy-likec4.yml — push to master on c4/LikeC4/**, and every Monday'
         description '
-          Installs from the lockfile, runs likec4 validate (a broken model
+          Installs the newest likec4, runs likec4 validate (a broken model
           fails the run before anything is touched), renders with likec4
           build, then empties $web and uploads dist/ twice — everything as
           no-cache, then assets/* again as immutable.
+
+          No lockfile, by choice: every install takes the newest release, and
+          the Monday run is what brings one in when nothing was pushed.
 
           Concurrency group deploy-likec4 with cancel-in-progress false,
           because the delete-then-upload sequence must not interleave.
@@ -92,12 +95,12 @@ model {
       }
 
       deployApi = workflow 'Deploy API Function App' {
-        technology 'deploy-api-function-app.yml — push to master on apifunctionapp/**'
-        description 'dotnet publish -c Release, then Azure/functions-action@v1 to func-nygdev-api. A build failure stops the run before Azure is touched.'
+        technology 'deploy-api-function-app.yml — push to master on apifunctionapp/**, and every Monday'
+        description 'dotnet publish -c Release, then Azure/functions-action@v1 to func-nygdev-api. A build failure stops the run before Azure is touched. Every package floats to its newest release (Version="*"), and the Monday run is what brings one in when nothing was pushed.'
       }
 
       deployIntegrations = workflow 'Deploy Integrations Function App' {
-        technology 'deploy-integrations-function-app.yml — push to master on integrationsfunctionapp/**'
+        technology 'deploy-integrations-function-app.yml — push to master on integrationsfunctionapp/**, and every Monday'
         description '
           The same two steps against func-nygdev-integrations. A second
           workflow rather than a matrix because the path filters are what

@@ -9,7 +9,9 @@ views {
       what it is then allowed to reach.
 
       Every deploy runs on a push to master under a path filter, so editing
-      the matching directory is the whole deploy act. Terraform Apply does
+      the matching directory is the whole deploy act. The two .NET apps and
+      this model also rebuild every Monday: their packages float to the
+      newest release, and a rebuild is what brings one in. Terraform Apply does
       not; it is dispatched by hand, because it is the one that can destroy
       and rebuild a virtual machine. PR build sits before all of them: it
       checks a pull request before merging deploys it, and merges

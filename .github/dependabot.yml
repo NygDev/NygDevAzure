@@ -1,31 +1,21 @@
 # Weekly dependency updates. Minor and patch bumps arrive as one grouped PR per
 # folder and are merged by pr-build.yml once the build passes; major bumps get a
 # PR of their own and wait for a human.
+#
+# The packages themselves are not here. The function apps' NuGet packages and
+# the LikeC4 model's npm packages ask for the newest release at every restore
+# (Version="*" and "latest"), so there is no version written down to bump. What
+# is left are the versions that have to be: the Functions project SDK, the
+# Terraform provider and the actions.
 version: 2
 updates:
-  # Azure SDKs, Functions Worker, Cosmos, OpenTelemetry, xunit.
+  # Azure.Functions.Sdk in global.json, the project SDK both function apps
+  # build with (msbuild-sdks rather than Sdk="...@version", because the SDK's
+  # generated extensions project resolves it from there too). The one NuGet
+  # version that cannot float: MSBuild takes a project SDK only at an exact
+  # version, and reads `*` or a range there as no version at all.
   - package-ecosystem: nuget
-    directories:
-      # global.json pins Azure.Functions.Sdk, the project SDK both function
-      # apps build with (msbuild-sdks rather than Sdk="...@version", because
-      # the SDK's generated extensions project resolves it from there too).
-      - /
-      - /apifunctionapp
-      - /apifunctionapp-tests
-      - /integrationsfunctionapp
-    schedule:
-      interval: weekly
-      day: monday
-      time: "06:00"
-      timezone: Europe/Oslo
-    groups:
-      minor-and-patch:
-        update-types: [minor, patch]
-      major:
-        update-types: [major]
-
-  - package-ecosystem: npm
-    directory: /c4/LikeC4
+    directory: /
     schedule:
       interval: weekly
       day: monday
