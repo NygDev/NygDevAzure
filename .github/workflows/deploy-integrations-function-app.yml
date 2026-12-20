@@ -22,9 +22,13 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
+      # The NuGet cache is keyed on the lock file, so a run whose packages did
+      # not change restores from the cache instead of from nuget.org.
       - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: '11.0.x'
+          cache: true
+          cache-dependency-path: integrationsfunctionapp/packages.lock.json
 
       - name: Publish
         run: dotnet publish integrationsfunctionapp/IntegrationsFunctionApp.csproj -c Release -o publish

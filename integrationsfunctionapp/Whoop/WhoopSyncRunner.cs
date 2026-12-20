@@ -335,15 +335,6 @@ public sealed class WhoopSyncRunner(WhoopStore store, ILogger<WhoopSyncRunner> l
     }
 
     /// <summary>
-    /// A record's start time. Recovery has none — it is the one collection
-    /// keyed to a cycle rather than to a span of time — so this is null there
-    /// and the cursor's readable half stays empty.
-    ///
-    /// Parsed rather than compared as text: WHOOP's timestamps are ISO 8601
-    /// but nothing guarantees a fixed number of fractional digits, and
-    /// ".01Z" sorts after ".010Z" as a string while being the same instant.
-    /// </summary>
-    /// <summary>
     /// Saves how far a backfill got when the run that was making the progress
     /// fails partway.
     ///
@@ -387,6 +378,15 @@ public sealed class WhoopSyncRunner(WhoopStore store, ILogger<WhoopSyncRunner> l
         }
     }
 
+    /// <summary>
+    /// A record's start time. Recovery has none — it is the one collection
+    /// keyed to a cycle rather than to a span of time — so this is null there
+    /// and the cursor's readable half stays empty.
+    ///
+    /// Parsed rather than compared as text: WHOOP's timestamps are ISO 8601
+    /// but nothing guarantees a fixed number of fractional digits, and
+    /// ".01Z" sorts after ".010Z" as a string while being the same instant.
+    /// </summary>
     private static DateTimeOffset? ReadStart(JsonElement record) =>
         record.ValueKind == JsonValueKind.Object
             && record.TryGetProperty("start", out var start)

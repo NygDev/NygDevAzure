@@ -9,6 +9,18 @@
          InvariantCulture and every comparison ordinal — so the runtime can skip
          loading ICU at startup. -->
     <InvariantGlobalization>true</InvariantGlobalization>
+    <!-- The same arrangement as apifunctionapp/ApiFunctionApp.csproj, which
+         explains it in full. packages.lock.json pins every package, transitive
+         ones included, so what a deploy publishes is what was last restored and
+         reviewed rather than whatever a floating transitive range resolves to
+         that day. It is also what the PR build and the deploy workflow key
+         their NuGet cache on.
+
+         RuntimeIdentifiers (plural) puts the linux-x64 graph that publishing
+         uses into every restore, so a local restore and a publish write the
+         same lock file instead of each rewriting the other's. -->
+    <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
+    <RuntimeIdentifiers>linux-x64</RuntimeIdentifiers>
   </PropertyGroup>
 
   <!-- Cold start, and publish-only so a local build and func start stay

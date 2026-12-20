@@ -67,6 +67,8 @@ jobs:
       - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: '11.0.x'
+          cache: true
+          cache-dependency-path: integrationsfunctionapp/packages.lock.json
 
       # The Functions SDK generates and restores its extensions project in a
       # hook on the project's own Restore target, which a solution-level
