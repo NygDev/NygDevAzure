@@ -2,11 +2,11 @@
 # folder and are merged by pr-build.yml once the build passes; major bumps get a
 # PR of their own and wait for a human.
 #
-# The packages themselves are not here. The function apps' NuGet packages and
-# the LikeC4 model's npm packages ask for the newest release at every restore
-# (Version="*" and "latest"), so there is no version written down to bump. What
-# is left are the versions that have to be: the Functions project SDK, the
-# Terraform provider and the actions.
+# The packages themselves are not here. The function apps' NuGet packages, the
+# LikeC4 model's npm packages and the Terraform provider take the newest release
+# at every restore (Version="*", "latest" and ">= 5.3", with no lock files), so
+# there is no version written down to bump. What is left are the versions that
+# have to be: the Functions project SDK and the actions.
 version: 2
 updates:
   # Azure.Functions.Sdk in global.json, the project SDK both function apps
@@ -16,21 +16,6 @@ updates:
   # version, and reads `*` or a range there as no version at all.
   - package-ecosystem: nuget
     directory: /
-    schedule:
-      interval: weekly
-      day: monday
-      time: "06:00"
-      timezone: Europe/Oslo
-    groups:
-      minor-and-patch:
-        update-types: [minor, patch]
-      major:
-        update-types: [major]
-
-  # Provider bumps only change the code and lock file; nothing is applied until
-  # terraform-apply.yml is run by hand.
-  - package-ecosystem: terraform
-    directory: /terraform
     schedule:
       interval: weekly
       day: monday

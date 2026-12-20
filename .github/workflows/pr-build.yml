@@ -98,7 +98,9 @@ jobs:
       - run: npx likec4 build -o dist --base /
 
   # No backend and no Azure login: this checks the configuration against the
-  # providers in the lock file, not against what is deployed.
+  # newest Terraform and the newest azurerm (nothing pins either, by choice),
+  # not against what is deployed. A release that breaks the configuration
+  # fails here first, on whichever pull request runs next.
   terraform:
     runs-on: ubuntu-latest
     steps:
@@ -106,7 +108,7 @@ jobs:
 
       - uses: hashicorp/setup-terraform@v4
         with:
-          terraform_version: 1.17.3
+          terraform_version: latest
           terraform_wrapper: false
 
       # The gzipped copies cdn.tf reads, made the same way terraform-apply.yml

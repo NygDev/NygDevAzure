@@ -2,9 +2,15 @@ terraform {
   required_version = ">= 1.9"
 
   required_providers {
+    # A floor, not a pin. init takes the newest azurerm at or above it, majors
+    # included, and there is no lock file to hold it back: .gitignore keeps the
+    # one init writes out of git. Newest over reproducible, by choice, as for
+    # every package in this repo. Because a release can decide on its own that
+    # a resource has to be replaced, terraform-apply.yml stops on any plan that
+    # destroys or replaces something unless the run was told it may.
     azurerm = {
       source  = "hashicorp/azurerm"
-      version = "~> 5.3"
+      version = ">= 5.3"
     }
   }
 
