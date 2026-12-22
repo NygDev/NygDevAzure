@@ -86,15 +86,14 @@ model {
   house = static-web-app 'House model' {
     technology 'Azure Static Web App — Free SKU, westeurope'
     description '
-      nygdevhouse — a 3D model of the house, shared by link. No custom domain
-      yet, so it answers on its default azurestaticapps.net hostname, and it
-      asks search engines not to index it.
+      nygdevhouse — a 3D model of the house at hus.nygard.dev, shared by link.
+      It asks search engines not to index it.
 
-      The only site whose content lives in this repository. house/ is one
-      self-contained index.html and a .glb, written by the house-twin build
+      The only site whose content lives in this repository. house/ is an
+      index.html, its copy of three.js and a .glb, written by the house-twin build
       tools and committed; the build runs locally because its inputs are
       photos and drawings kept out of a public repository. No API, no
-      sign-in, no data: the page pulls three.js from a public CDN and draws.
+      sign-in, no data: the page only draws.
     '
   }
 

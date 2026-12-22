@@ -1,5 +1,5 @@
 # Step 8: standalone site for public hosting. Writes <dest>/index.html (a full HTML document: head.part in <head>,
-# body.part in <body>) and copies out/*.glb next to it. Other files in <dest> are left alone.
+# body.part in <body>) and copies out/*.glb and vendor/three.min.js next to it. Other files in <dest> are left alone.
 # Run after tools/shot.py export:  python3 tools/site.py   (writes ../house, the folder deploy-house.yml publishes)
 import sys, shutil, pathlib
 dest=pathlib.Path(sys.argv[1] if len(sys.argv)>1 else '../house'); dest.mkdir(parents=True,exist_ok=True)
@@ -16,4 +16,5 @@ doc=('<!doctype html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n'
      f'<link rel="icon" href="{icon}">\n'+head+'\n</head>\n<body>\n'+body+'\n</body>\n</html>\n')
 open(dest/'index.html','w',encoding='utf-8',newline='\n').write(doc)
 shutil.copyfile('out/mallingsrudveien-30.glb',dest/'mallingsrudveien-30.glb')
+shutil.copyfile('vendor/three.min.js',dest/'three.min.js')
 print('wrote',dest/'index.html',len(doc)//1024,'KB and',dest/'mallingsrudveien-30.glb')
