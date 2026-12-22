@@ -2,7 +2,6 @@
 import asyncio, base64, sys
 from playwright.async_api import async_playwright
 import os, pathlib
-T3=os.environ.get('THREE_DIR','vendor/three.js').rstrip('/')+'/'
 ROOT=os.path.abspath('.')
 body=open('out/mallingsrudveien-30.html',encoding='utf-8').read()
 doc='<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light}body{margin:0}[hidden]{display:none!important}</style></head><body>'+body+'</body></html>'
@@ -12,9 +11,7 @@ async def main(export=False):
         b=await p.chromium.launch(args=['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader'])
         async def route(r):
             u=r.request.url
-            if 'three.min.js' in u: await r.fulfill(path=T3+'build/three.min.js',content_type='text/javascript')
-            elif 'OrbitControls' in u: await r.fulfill(path=T3+'examples/js/controls/OrbitControls.js',content_type='text/javascript')
-            elif u.startswith('file:') or u.startswith('data:'): await r.continue_()
+            if u.startswith('file:') or u.startswith('data:'): await r.continue_()
             else: await r.abort()
         for name,vw,vh,scheme in [('desk',1440,900,'light'),('mob',400,860,'dark')]:
             pg=await b.new_page(viewport={'width':vw,'height':vh},color_scheme=scheme)
@@ -59,7 +56,7 @@ async def main(export=False):
                 await pg.screenshot(path='build/shots/desk_stove.png')
                 await pg.evaluate("__twin.setFloor('outside')"); await pg.wait_for_timeout(900)
                 if export:
-                    await pg.add_script_tag(path=T3+'examples/js/exporters/GLTFExporter.js')
+                    await pg.add_script_tag(path='vendor/three-tools.min.js')
                     await pg.click('#tCut'); await pg.evaluate("__twin.setFloor('outside')")
                     b64=await pg.evaluate("""()=>new Promise((res,rej)=>{
                       const {scene,THREE,gf,loftRoot,stairG,site}=__twin; __twin.roof.visible=true;
@@ -68,7 +65,7 @@ async def main(export=False):
                       [site,gf,loftRoot,stairG].forEach(g=>{const c=g.clone(true); root.add(c);});
                       const drop=[]; root.traverse(o=>{if(o.userData.noExport||o.isLineSegments) drop.push(o); o.visible=true;});
                       drop.forEach(o=>o.parent.remove(o));
-                      new THREE.GLTFExporter().parse(root,buf=>{
+                      new THREE_TOOLS.GLTFExporter().parse(root,buf=>{
                         const u=new Uint8Array(buf); let s=''; for(let i=0;i<u.length;i+=32768) s+=String.fromCharCode.apply(null,u.subarray(i,i+32768)); res(btoa(s));
                       },e=>rej(String(e)),{binary:true,onlyVisible:false});
                     })""")

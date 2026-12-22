@@ -3,10 +3,10 @@
 A 3D model of our house (1349 Rykkinn) built from the Anticimex plan sketches and the listing photos. It is a web viewer (three.js) plus a `.glb` for Blender. It is an approximation until we measure on site: treat numbers as estimates and say so.
 
 - This project lives in `house-twin/` in the NygDevAzure repo, which is public on GitHub. Before September 2026 it was a separate, unversioned folder.
-- **Some data is local only.** `.gitignore` keeps these out of git: the source photos, the plan sketches, the drawings and the map in `source/`, and the sales prospectus PDF. They are not ours to publish. The build still needs them, so they exist only on the owner's disk; keep a backup elsewhere. `source/photos/match.json` is tracked. A fresh clone can't build until `source/` is copied back in.
+- **Some data is local only.** `.gitignore` keeps these out of git: the source photos, the plan sketches, the drawings and the map in `source/`, and the sales prospectus PDF. They are not ours to publish. The build still needs them, so they exist only on the owner's disk; keep a backup elsewhere. `source/photos/match.json` is tracked. A fresh clone can't trace the plans until `source/` is copied back in, but it can rebuild the page (see Rules).
 - Live page: https://claude.ai/artifact/E8JoapBerM672tRUuS9L6b. Republish `out/mallingsrudveien-30.html` to this URL; don't create a new one.
-- Public page: the Azure Static Web App `nygdevhouse` (Free tier). It serves `../house/`, the built output.
-  - To update it, run `python3 tools/site.py` after `shot.py export`. It writes `../house/index.html` and the `.glb`. Then commit on a branch.
+- Public page: https://hus.nygard.dev, the Azure Static Web App `nygdevhouse` (Free tier). It serves `../house/`, the built output.
+  - To update it, run `python3 tools/site.py` after `shot.py export`. It writes `../house/index.html`, `three.min.js` and the `.glb`. Then commit on a branch.
   - Merging to master deploys it through `deploy-house.yml`. That workflow only watches `house/`, so changes here in `house-twin/` don't redeploy anything.
   - The site is served with `noindex`, so search engines skip it; anyone with the link can open it.
 - Owner: Theodor. He prefers short answers and good approximations now over perfect data later.
@@ -45,7 +45,8 @@ Always look at `build/shots/` after a change and compare against `source/photos/
   - Loft: `34_…` (Loftstue looking into the dormer), `37_…` and `38_…` (Soverom 4), `42_…` (Soverom 2).
   - Ground floor: `stue-fireplace` (the Stue looking north at the fireplace) and `fireplace-closeup`.
   - `match.json` holds the reference points for `tools/match.py`.
-- `vendor/three.js` is three r147. It is pinned because it's the last version with UMD `examples/js`. The page loads the same version from jsdelivr, with `integrity` hashes of these exact files on both the `<script>` tags (`web/body.part`) and their preloads (`web/head.part`), so a changed CDN copy is blocked instead of run. Changing the version means new hashes in all four places: `openssl dgst -sha384 -binary vendor/three.js/build/three.min.js | openssl base64 -A`, and the same for `OrbitControls.js`.
+- `vendor/` holds three.js, bundled by esbuild and committed, so building the page doesn't need Node. `three.min.js` is only the parts the viewer uses, listed in `web/three.js`; anything new from three has to be added there. `three-tools.min.js` is the .glb exporter and loader for `shot.py` and `check_glb.py`, listed in `tools/three-tools.js`. `make.py` inlines the first into the one-file page; `site.py` copies it next to `index.html`, so the public site loads no script from anywhere else.
+- To update three.js (needs Node): `npm update && npm run build` in `house-twin/`, then the build from `make.py` on. `package.json` asks for the newest three and esbuild, with no lock file; the version in use is in the .glb's `generator`, and `window.__THREE__` in the page's console. three changes its shading and shadows between releases, so compare all of `build/shots/` with the ones from before, and read the migration guide in three's wiki.
 
 ## Coordinates and heights
 
@@ -97,7 +98,8 @@ The unit is metres. x = plan right (roughly ESE), z = plan down (roughly SSW), y
 - **The 3D is built after the first paint.** The script fills the rooms table, yields one frame, then builds the scene. Code that runs on a click should check `ready`.
 - **Condition report pins.** In the "From the sales prospectus" section, each TG2 item that is in one place has a place button (`.spot[data-spot=…]`). `SPOTS` in `web/body.part` holds each pin's position, the view it switches to and its note. Items that cover the whole house (copper pipes, roof, drainage, windows) get no pin. The soot door's position isn't in the report, so its pin marks the chimney.
 - **Keep the scene in sync with the checks list.** When something changes, update the checks list in `web/body.part`. Pills: `ok`, `photo`, `warn` (measure on site), `info` (assumed).
-- **Network in the cloud sandbox.** npm, PyPI and CDN downloads are blocked, but `git clone` from GitHub works. `vendor/` has what the tests need.
+- **Building without `source/`.** `build/model.json` and `build/plans.json` are embedded in `../house/index.html`, in the `<script type="application/json">` blocks `model` and `plans`. Copy them out and everything from `make.py` on works in a fresh clone, except `match.py`, which needs the photos.
+- **Hidden isn't unhittable.** A raycast also hits geometry that a clipping plane has cut away. Filter hits with `cutAway()`, and objects with `shown()`.
 
 ## Still to measure on site
 

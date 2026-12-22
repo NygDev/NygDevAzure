@@ -130,11 +130,11 @@
 
 <script type="application/json" id="model">__MODEL__</script>
 <script type="application/json" id="plans">__PLANS__</script>
-<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js" integrity="sha384-vV17nr/rMaJqmeZkFUzXLpHdQ+ME5QHKdydaqqN+3Ga39RJlNrTatJxHwGV4ml2C" crossorigin="anonymous"></script>
-<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/controls/OrbitControls.js" integrity="sha384-I0DMsfimAPIqWT8lF+oA997gRgdUi3jhidoTq3fN0zmn35smXZukD01FLnsPRU9i" crossorigin="anonymous"></script>
+<script src="three.min.js"></script>
 <script>
 (async function(){
-if(!window.THREE){document.getElementById('stage').insertAdjacentHTML('beforeend','<div class="err">The 3D library could not load. Check your connection and reload.</div>');return;}
+const fail=(msg)=>document.getElementById('stage').insertAdjacentHTML('beforeend','<div class="err">'+msg+'</div>');
+if(!window.THREE){fail('The 3D library could not load. Check your connection and reload.');return;}
 const M=JSON.parse(document.getElementById('model').textContent);
 const PL=JSON.parse(document.getElementById('plans').textContent);
 const ROOMCOL={'Bad':'#AFC6D2','Vaskerom':'#AFC6D2','Entré':'#C9C6BC','Kjøkken':'#DCC7A6','Stue':'#D3CFB0',
@@ -182,15 +182,15 @@ const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 // ---------- renderer ----------
 const canvas=document.getElementById('view'), stage=document.getElementById('stage');
-if(THREE.ColorManagement) THREE.ColorManagement.legacyMode=false;
-const renderer=new THREE.WebGLRenderer({canvas,antialias:true});
+let renderer;
+try{ renderer=new THREE.WebGLRenderer({canvas,antialias:true}); }
+catch(e){ console.error(e); fail('This browser could not start 3D graphics (WebGL 2). Try another browser, or turn on hardware acceleration.'); return; }
 let DPR=Math.min(devicePixelRatio,2);
 renderer.setPixelRatio(DPR);
 renderer.localClippingEnabled=true;
-renderer.shadowMap.enabled=true; renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+renderer.shadowMap.enabled=true;
 // the sun and the model don't move, so the shadow map is only redrawn when applyFloors() changes what is shown
 renderer.shadowMap.autoUpdate=false;
-renderer.outputEncoding=THREE.sRGBEncoding;
 const scene=new THREE.Scene();
 // Depth precision goes with near/far: the orbit never comes closer than 3 m, and fog hides everything past 110 m,
 // so a 0.5 m near plane gives five times the precision of the old 0.1 m, which matters on phone GPUs.
@@ -203,9 +203,13 @@ let dirty=true, raf=0;
 const kick=()=>{if(!raf) raf=requestAnimationFrame(frame);};
 const redraw=()=>{dirty=true;kick();};
 controls.addEventListener('change',redraw);
+// a phone may take the GPU away from a page in the background; three rebuilds its state when it comes back, but the
+// picture and the static shadow map are only redrawn if we ask
+canvas.addEventListener('webglcontextrestored',()=>{renderer.shadowMap.needsUpdate=true;redraw();});
 
-scene.add(new THREE.HemisphereLight(0xffffff,0x9c9588,0.55));
-const sun=new THREE.DirectionalLight(0xfffaf2,1.2);
+// three's lights are in physical units, where a white surface reflects 1/π of what reaches it; hence the π
+scene.add(new THREE.HemisphereLight(0xffffff,0x9c9588,0.55*Math.PI));
+const sun=new THREE.DirectionalLight(0xfffaf2,1.2*Math.PI);
 sun.position.set(-8,18,20); sun.target.position.set(3.7,0,7);
 sun.castShadow=true; sun.shadow.mapSize.set(2048,2048);
 Object.assign(sun.shadow.camera,{left:-22,right:22,top:22,bottom:-22,near:1,far:80});
@@ -609,7 +613,7 @@ mergeStatic([site,shedRoof,garage,gf,loft,roof,stairG]);
 // scanned plans as paper on the floors
 const planMeshes=[];
 function planPlane(p,y,grp,name){
-  const tex=new THREE.TextureLoader().load(p.src,redraw); tex.encoding=THREE.sRGBEncoding; tex.anisotropy=4;
+  const tex=new THREE.TextureLoader().load(p.src,redraw); tex.colorSpace=THREE.SRGBColorSpace; tex.anisotropy=4;
   const w=p.x1-p.x0,d=p.z1-p.z0;
   const m=new THREE.Mesh(new THREE.PlaneGeometry(w,d),new THREE.MeshBasicMaterial({map:tex,transparent:true,opacity:.96,toneMapped:false}));
   m.rotation.x=-Math.PI/2; m.position.set(p.x0+w/2,y,p.z0+d/2); m.visible=false; m.name=name; m.userData.noExport=true;
@@ -662,6 +666,8 @@ function labelVisible(L){
 
 // label occlusion by floors, roof and gables
 function shown(o){while(o){if(!o.visible)return false;o=o.parent;}return true;}
+// a raycast also hits the part of a wall that "Cut walls" has clipped away, which nobody can see
+const cutAway=(h)=>(h.object.material.clippingPlanes||[]).some(q=>q.distanceToPoint(h.point)<0);
 const occRay=new THREE.Raycaster(); let occTick=0;
 function updateOcclusion(){
   const cam=camera.position, list=occluders.filter(shown), p=new THREE.Vector3();
@@ -669,10 +675,7 @@ function updateOcclusion(){
     if(!labelVisible(L)){L.occ=false;return;}
     p.copy(L.pos); L.grp.localToWorld(p);
     const d=p.distanceTo(cam); occRay.set(cam,p.clone().sub(cam).normalize()); occRay.far=d-0.1;
-    L.occ=occRay.intersectObjects(list,false).some(h=>{
-      const pl=h.object.material.clippingPlanes||(Array.isArray(h.object.material)?null:null);
-      return !(pl&&pl.length&&pl.some(q=>q.distanceToPoint(h.point)<0));
-    });
+    L.occ=occRay.intersectObjects(list,false).some(h=>!cutAway(h));
   });
 }
 
@@ -706,6 +709,7 @@ const selBox=document.getElementById('selbox');
 const HINT='<div class="t">Tap a room</div><div class="s">Pick 1. etasje, Loft or Exploded to see inside. Drag to orbit, scroll or pinch to zoom, right-drag to pan.</div>';
 selBox.innerHTML=HINT;
 function accentColor(){return getComputedStyle(document.documentElement).getPropertyValue('--accent').trim()||'#2D6C8C';}
+const tint=(mesh)=>mesh.material.color.set(accentColor()).lerp(mesh.material.userData.base,0.45);
 function select(mesh){
   redraw();
   roomMeshes.forEach(m=>m.material.color.copy(m.material.userData.base));
@@ -715,7 +719,7 @@ function select(mesh){
   if(spot) selBox.innerHTML=spot.html;
   else if(!mesh) selBox.innerHTML=HINT;
   if(!mesh) return;
-  mesh.material.color.set(accentColor()).lerp(mesh.material.userData.base,0.45);
+  tint(mesh);
   const r=mesh.userData.room, fl=mesh.userData.floor==='gf'?'1. etasje':'Loft';
   const extra=r.area_net?' · '+r.area_net.toFixed(1)+' m² excluding the stair opening':'';
   if(!spot) selBox.innerHTML='<div class="t">'+r.name+'</div><div class="s">'+fl+' · '+r.area.toFixed(1)+' m² traced'+extra+'</div>';
@@ -724,13 +728,16 @@ function select(mesh){
   if(mesh.userData.floor==='loft'&&(f==='ground'||(f==='outside'&&!state.cut))) setFloor('loft');
 }
 const ray=new THREE.Raycaster(); const ptr=new THREE.Vector2(); let down=null;
-canvas.addEventListener('pointerdown',e=>{down=[e.clientX,e.clientY];});
+// a tap is one finger or the left button, down and up in the same place; a second finger makes it a pinch
+canvas.addEventListener('pointerdown',e=>{down=e.isPrimary&&e.button===0?[e.clientX,e.clientY]:null;});
+canvas.addEventListener('pointercancel',()=>{down=null;});
 canvas.addEventListener('pointerup',e=>{
-  if(!down||Math.hypot(e.clientX-down[0],e.clientY-down[1])>5) return;
+  const from=down; down=null;
+  if(!from||Math.hypot(e.clientX-from[0],e.clientY-from[1])>5) return;
   const r=canvas.getBoundingClientRect();
   ptr.set(((e.clientX-r.left)/r.width)*2-1,-((e.clientY-r.top)/r.height)*2+1);
   ray.setFromCamera(ptr,camera);
-  const hit=ray.intersectObjects([...roomMeshes,...occluders].filter(shown),false)[0];
+  const hit=ray.intersectObjects([...roomMeshes,...occluders].filter(shown),false).find(h=>!cutAway(h));
   setSpot(null); select(hit&&hit.object.userData.room?hit.object:null);
 });
 
@@ -798,7 +805,7 @@ function applyTheme(){
   scene.background=new THREE.Color(s.getPropertyValue('--scene').trim()||'#E4E8E6');
   const dark=scene.background.getHSL({}).l<0.3;
   MAT.ground.color.set(dark?'#262E2C':'#B3BCB2'); scene.fog=new THREE.Fog(scene.background,50,110);
-  if(state.selected) select(state.selected);
+  if(state.selected) tint(state.selected);   // not select(), which may switch floors
   redraw();
 }
 new MutationObserver(applyTheme).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});

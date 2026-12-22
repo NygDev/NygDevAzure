@@ -4,8 +4,8 @@ views {
     title 'The house model'
     description '
       Journey five, and the smallest. A link opens a free-tier Static Web App
-      serving one self-contained page and a .glb, and the page draws the
-      house in the browser with three.js from a public CDN. Nothing is called
+      serving one page, its own copy of three.js and a .glb, and the page
+      draws the house in the browser. Nothing is called
       and nothing is stored: there is no API, no sign-in and no data behind
       it.
 

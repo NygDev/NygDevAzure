@@ -1,0 +1,15 @@
+{
+  "name": "house-twin",
+  "version": "0.0.1",
+  "private": true,
+  "description": "Bundles three.js for the house model",
+  "type": "module",
+  "scripts": {
+    "build": "npm run bundle -- web/three.js --global-name=THREE --outfile=vendor/three.min.js && npm run bundle -- tools/three-tools.js --global-name=THREE_TOOLS --outfile=vendor/three-tools.min.js",
+    "bundle": "esbuild --bundle --minify --format=iife --target=es2022 --legal-comments=inline"
+  },
+  "devDependencies": {
+    "esbuild": "latest",
+    "three": "latest"
+  }
+}

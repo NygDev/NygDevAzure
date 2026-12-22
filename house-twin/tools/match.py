@@ -2,7 +2,6 @@
 # render the model from that camera and blend it over the photo -> build/shots/match_*.png. Run after tools/shot.py.
 import asyncio, base64, json, pathlib, cv2, numpy as np
 from playwright.async_api import async_playwright
-T3='vendor/three.js/'
 cfg=json.load(open('source/photos/match.json',encoding='utf-8'))
 
 def fit(P,shape):
@@ -22,9 +21,7 @@ async def main():
         pg=await b.new_page(viewport={'width':800,'height':600})
         async def route(r):
             u=r.request.url
-            if 'three.min.js' in u: await r.fulfill(path=T3+'build/three.min.js',content_type='text/javascript')
-            elif 'OrbitControls' in u: await r.fulfill(path=T3+'examples/js/controls/OrbitControls.js',content_type='text/javascript')
-            elif u.startswith('file:') or u.startswith('data:'): await r.continue_()
+            if u.startswith('file:') or u.startswith('data:'): await r.continue_()
             else: await r.abort()
         await pg.route('**/*',route)
         await pg.goto(pathlib.Path('build/test.html').resolve().as_uri(),timeout=90000); await pg.wait_for_timeout(1500)
@@ -36,7 +33,7 @@ async def main():
             print(f"{name}: rms {e:.1f} px, f {f:.0f} px, camera at x {C[0]:.1f} y {C[1]:.1f} z {C[2]:.1f} m")
             png=await pg.evaluate("""([W,H,f,R,C])=>{
               const {scene,THREE}=__twin; const r=new THREE.WebGLRenderer({alpha:true,antialias:true,preserveDrawingBuffer:true});
-              r.setSize(W,H,false); r.outputEncoding=THREE.sRGBEncoding; r.localClippingEnabled=true; r.shadowMap.enabled=true;
+              r.setSize(W,H,false); r.localClippingEnabled=true; r.shadowMap.enabled=true;
               const cam=new THREE.PerspectiveCamera(2*Math.atan(H/2/f)*180/Math.PI,W/H,0.1,500);
               const X=new THREE.Vector3(...R[0]), Y=new THREE.Vector3(...R[1]).negate(), Z=new THREE.Vector3(...R[2]).negate();
               cam.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(X,Y,Z)); cam.position.set(...C); cam.updateMatrixWorld();
