@@ -89,7 +89,7 @@ public sealed class RunningWorkoutStore(Container container)
                 throw new CosmosException(
                     response.ErrorMessage ?? "Reading the stored WHOOP workouts failed.",
                     response.StatusCode,
-                    subStatusCode: 0,
+                    subStatusCode: CosmosDiagnosticsHandler.SubStatus(response.Headers),
                     activityId: response.Headers.ActivityId,
                     requestCharge: response.Headers.RequestCharge);
             }

@@ -216,6 +216,11 @@ Creating is also switching — the new block becomes current in the same
 transaction, so there is no separate activate call. **201** with
 `{ok, mesocycle}`.
 
+An optional `id` makes the create **safe to retry**: a lowercase ULID the client
+mints, stamped within a day of now. Send the same one again after a lost
+response and the answer is the block the first attempt stored, still a 201, with
+nothing written. Without it the API mints an id, and a retry is a second block.
+
 A day may be a bare label, as above, or an object carrying what it prescribes:
 
 ```jsonc
@@ -407,7 +412,9 @@ the built-ins come from the CDN regardless.
 { "name": "Push", "plan": [{ "exerciseName": "Bench Press", "sets": 4 }] }
 ```
 
-**201** with `{ok, template}`, `id` minted as `template_{ULID}`.
+**201** with `{ok, template}`, `id` minted as `template_{ULID}` — or the one
+sent. An optional `id` in that form makes the save safe to retry, the way it
+does for a block above.
 
 An **empty `plan` is refused**, unlike a day's. A day with nothing planned is the
 ordinary starting state — you name it before you fill it — but a template *is*
@@ -1073,7 +1080,7 @@ Removes a workout — the answer to the duplicate a cell can now collect.
 | 409 | `exercise_limit` | 200 custom exercises. Delete one to describe another. |
 | 500 | `unreadable_document`, `dangling_mesocycle` | A stored document does not match what the code writes. Not retryable. |
 | 502 | `storage_error` | Cosmos refused. `message` carries the hint for which cause. |
-| 503 | `timed_out` | Over the ten second budget. Every write here is safe to retry. |
+| 503 | `timed_out` | Over the ten second budget. Every write here is safe to retry — creating a block or a template when it is sent with an `id`. |
 
 ---
 

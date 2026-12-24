@@ -1,3 +1,4 @@
+using ApiFunctionApp;
 using ApiFunctionApp.Gym;
 using Azure.Core;
 using Azure.Identity;
@@ -31,8 +32,8 @@ builder.ConfigureFunctionsWebApplication();
 //
 // Deliberately no instrumentation beyond that. Unlike the retired SDK, nothing
 // here records outgoing calls, so Cosmos requests do not appear as
-// dependencies in Application Insights; a failing one surfaces through the
-// log line its caller writes instead.
+// dependencies in Application Insights; a failing or slow one surfaces through
+// the log line CosmosDiagnosticsHandler writes instead.
 var telemetry = builder.Services.AddOpenTelemetry()
     .UseFunctionsWorkerDefaults();
 
@@ -95,6 +96,12 @@ builder.Services.AddSingleton(provider =>
         // echoing the document back — which on a backfill is the whole synced
         // payload travelling a second time, for nothing.
         EnableContentResponseOnWrite = false,
+
+        // Logs the SDK's diagnostics for a call that failed or was slow.
+        CustomHandlers =
+        {
+            new CosmosDiagnosticsHandler(provider.GetRequiredService<ILogger<CosmosDiagnosticsHandler>>()),
+        },
     };
 
     return new CosmosClient(endpoint, provider.GetRequiredService<TokenCredential>(), options);

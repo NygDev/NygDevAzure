@@ -118,6 +118,9 @@ public class GymMesocycles(GymStore store, ILogger<GymMesocycles> logger)
     /// no screen can reach. There is no separate "activate" call for the same
     /// reason there is no <c>status</c> field on the mesocycle — one fact, one
     /// place.
+    ///
+    /// Sent again with the same <c>id</c>, it answers with the block the first
+    /// attempt stored, as a 201 like the first would have been.
     /// </summary>
     [Function("GymMesocyclesCreate")]
     public Task<IActionResult> Create(
@@ -126,12 +129,13 @@ public class GymMesocycles(GymStore store, ILogger<GymMesocycles> logger)
         GymEndpoint.RunAsync(request, logger, cancellationToken, (objectId, token) =>
             GymEndpoint.WithBodyAsync(request, token, async body =>
             {
-                if (!GymRequests.TryReadMesocycle(body, out var name, out var weeks, out var days, out var error))
+                if (!GymRequests.TryReadMesocycle(body, out var name, out var weeks, out var days, out var error)
+                    || !GymRequests.TryReadNewId(body, GymIds.IsNewUlid, "a lowercase ULID", out var id, out error))
                 {
                     return GymEndpoint.Invalid(error);
                 }
 
-                var meso = await store.CreateMesocycleAsync(objectId, name, weeks, days, token);
+                var meso = await store.CreateMesocycleAsync(objectId, name, weeks, days, token, id);
 
                 logger.LogInformation(
                     "Planned a {Weeks} week block of {Days} days and made it current.",

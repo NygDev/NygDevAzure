@@ -12,6 +12,7 @@
 // cannot be required in front of it, while the api app has nothing anonymous
 // left (bar a data-free health ping) and runs with the platform gate on.
 
+using ApiFunctionApp;
 using ApiFunctionApp.Running;
 using ApiFunctionApp.Whoop;
 using Azure.Core;
@@ -49,7 +50,8 @@ builder.ConfigureFunctionsWebApplication();
 // Deliberately no instrumentation beyond that. Unlike the retired SDK, nothing
 // here records outgoing calls, so Cosmos, Key Vault, blob and WHOOP requests
 // do not appear as dependencies in Application Insights; a failing one
-// surfaces through the log line its caller writes instead.
+// surfaces through the log line its caller writes instead, and for Cosmos a
+// slow one too, through CosmosDiagnosticsHandler.
 var telemetry = builder.Services.AddOpenTelemetry()
     .UseFunctionsWorkerDefaults();
 
@@ -112,6 +114,12 @@ builder.Services.AddSingleton(provider =>
         // echoing the document back — which on a backfill is the whole synced
         // payload travelling a second time, for nothing.
         EnableContentResponseOnWrite = false,
+
+        // Logs the SDK's diagnostics for a call that failed or was slow.
+        CustomHandlers =
+        {
+            new CosmosDiagnosticsHandler(provider.GetRequiredService<ILogger<CosmosDiagnosticsHandler>>()),
+        },
     };
 
     return new CosmosClient(endpoint, provider.GetRequiredService<TokenCredential>(), options);

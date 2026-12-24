@@ -64,6 +64,9 @@ public class GymTemplates(GymStore store, ILogger<GymTemplates> logger)
     /// Names are not unique, deliberately. Two templates called "Push" is a
     /// thing a person can want, the id is the identity, and refusing the second
     /// would mean the only way to keep both is to invent a name for one.
+    ///
+    /// Sent again with the same <c>id</c>, it answers with the template the
+    /// first attempt stored, as a 201 like the first would have been.
     /// </summary>
     [Function("GymTemplatesCreate")]
     public Task<IActionResult> Create(
@@ -72,12 +75,18 @@ public class GymTemplates(GymStore store, ILogger<GymTemplates> logger)
         GymEndpoint.RunAsync(request, logger, cancellationToken, (objectId, token) =>
             GymEndpoint.WithBodyAsync(request, token, async body =>
             {
-                if (!GymRequests.TryReadTemplate(body, out var name, out var plan, out var error))
+                if (!GymRequests.TryReadTemplate(body, out var name, out var plan, out var error)
+                    || !GymRequests.TryReadNewId(
+                        body,
+                        GymIds.IsNewTemplateId,
+                        "'template_' and a lowercase ULID",
+                        out var id,
+                        out error))
                 {
                     return GymEndpoint.Invalid(error);
                 }
 
-                var template = await store.CreateTemplateAsync(objectId, name, plan, token);
+                var template = await store.CreateTemplateAsync(objectId, name, plan, token, id);
 
                 if (template is null)
                 {
