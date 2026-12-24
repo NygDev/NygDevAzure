@@ -100,44 +100,12 @@ public sealed class GymStore(Container container)
         """;
 
     /// <summary>
-    /// Which block every session belongs to, and whether it is finished.
-    ///
-    /// <b>No longer run.</b> The block list reads counters stored on each
-    /// mesocycle instead — see <see cref="MesocycleCounts"/> — because this
-    /// query, small as its projection is, still loads every session the user
-    /// has ever logged, and GROUP BY is not answered from the index. It stays
-    /// only until the counters are verified in production; then this constant
-    /// and this comment go.
-    ///
-    /// Two small fields per session and deliberately not a third: the block
-    /// list needs counts, and <c>c.entries</c> — the sets, the bulk of the
-    /// document — is what makes reading a block expensive. Projecting it here
-    /// would make opening the Plan tab cost more than opening a whole block's
-    /// History.
-    ///
-    /// Unfiltered by mesoId on purpose. One query counts every block at once,
-    /// where a per-block query would be one round trip per row on a screen that
-    /// exists to show all of them.
-    ///
-    /// Grouped server-side, so what comes back is at most two rows per block
-    /// rather than one per session: a user's session count only grows, and
-    /// without the GROUP BY the Plan tab would page through every workout ever
-    /// logged to count them.
-    /// </summary>
-    private const string SessionOwnersQuery = """
-        SELECT c.mesoId, c.status, COUNT(1) AS sessions
-        FROM c
-        WHERE c.type = @type
-        GROUP BY c.mesoId, c.status
-        """;
-
-    /// <summary>
     /// How many of one block's sessions are in each status — what the stored
     /// counters on a block written before they existed are set from, once.
     ///
-    /// Bounded where <see cref="SessionOwnersQuery"/> was not: filtered on
-    /// <c>mesoId</c>, so it reads one block's sessions — 480 at the outside —
-    /// and comes back as two rows at most.
+    /// Filtered on <c>mesoId</c>, so it reads one block's sessions — 480 at the
+    /// outside — rather than every session the user has logged, and comes back
+    /// as two rows at most.
     /// </summary>
     private const string BlockSessionCountsQuery = """
         SELECT c.status, COUNT(1) AS sessions
