@@ -58,6 +58,17 @@ resource "azurerm_cosmosdb_account" "db" {
   }
 
   tags = local.common_tags
+
+  # Terraform refuses any plan that would destroy or replace this. The same
+  # guard is on the database and both containers, since losing any of the four
+  # loses the training log. It holds when Terraform Apply is run with
+  # allow_destroy ticked, which switches off that workflow's own check.
+  #
+  # It goes with the block: delete the resource from this file and nothing
+  # stops the destroy but the workflow's check.
+  lifecycle {
+    prevent_destroy = true
+  }
 }
 
 resource "azurerm_cosmosdb_sql_database" "db" {
@@ -73,6 +84,11 @@ resource "azurerm_cosmosdb_sql_database" "db" {
   # replace this resource would take every container with it.
   autoscale_settings {
     max_throughput = 1000
+  }
+
+  # See the account above.
+  lifecycle {
+    prevent_destroy = true
   }
 }
 
@@ -137,6 +153,11 @@ resource "azurerm_cosmosdb_sql_container" "primary" {
     excluded_path {
       path = "/\"_etag\"/?"
     }
+  }
+
+  # See the account above.
+  lifecycle {
+    prevent_destroy = true
   }
 }
 
@@ -220,6 +241,11 @@ resource "azurerm_cosmosdb_sql_container" "gym" {
     excluded_path {
       path = "/\"_etag\"/?"
     }
+  }
+
+  # See the account above.
+  lifecycle {
+    prevent_destroy = true
   }
 }
 
