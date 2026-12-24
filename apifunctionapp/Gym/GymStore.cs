@@ -203,9 +203,15 @@ public sealed class GymStore(Container container)
     /// list, which the endpoint reports as an indexing problem because that is
     /// what a 400 on a query usually is. Bracket notation reaches the property
     /// regardless, and the projected field is still named <c>group</c>.
+    ///
+    /// Every field <see cref="SerializeExercise"/> writes has to be named here.
+    /// One left out reads as "not described" rather than failing, and the
+    /// screen that edits an exercise sends back the whole record it was given
+    /// — so a field missing from this list is a field the next save deletes.
     /// </summary>
     private const string ExercisesQuery = """
-        SELECT c.id, c.name, c.equipment, c["group"], c.muscles, c.variationOf
+        SELECT c.id, c.name, c.equipment, c["group"], c.muscles, c.variationOf,
+               c.pattern, c.needs, c.load, c.perSide, c.alternatives, c.cues
         FROM c
         WHERE c.type = @type
         """;
@@ -318,31 +324,58 @@ public sealed class GymStore(Container container)
     /// the thing it points at going in separately is how a user ends up
     /// current on a block that does not exist, or with a block nothing can
     /// reach. Cosmos applies both or neither.
+    ///
+    /// <paramref name="mesoId"/> is the id the client chose, and it is what
+    /// makes a create safe to resend: the block is created rather than
+    /// upserted, so a second attempt under the same id is a 409 that writes
+    /// neither document, and the answer is the block the first attempt stored.
+    /// The pointer is left alone in that case — the first attempt set it, and
+    /// the user may have switched since. Null mints an id here, and then a
+    /// resend is a second block.
     /// </summary>
     public async Task<Mesocycle> CreateMesocycleAsync(
         string objectId,
         string name,
         int weeks,
         IReadOnlyList<MesoDay> days,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        string? mesoId = null)
     {
-        var mesoId = GymIds.NewMesocycleId();
+        mesoId ??= GymIds.NewMesocycleId();
 
-        using var meso = SerializeMesocycle(objectId, mesoId, name, weeks, days);
-        using var user = SerializeUser(objectId, mesoId);
-
-        var batch = container.CreateTransactionalBatch(new PartitionKey(objectId));
-        batch.UpsertItemStream(meso);
-        batch.UpsertItemStream(user);
-
-        using var response = await batch.ExecuteAsync(cancellationToken);
-
-        if (!response.IsSuccessStatusCode)
+        for (var attempt = 0; ; attempt++)
         {
+            using var meso = SerializeMesocycle(objectId, mesoId, name, weeks, days);
+            using var user = SerializeUser(objectId, mesoId);
+
+            var batch = container.CreateTransactionalBatch(new PartitionKey(objectId));
+            batch.CreateItemStream(meso);
+            batch.UpsertItemStream(user);
+
+            using var response = await batch.ExecuteAsync(cancellationToken);
+
+            if (response.IsSuccessStatusCode)
+            {
+                return new Mesocycle(mesoId, name, weeks, days);
+            }
+
+            if (OperationStatus(response, 0) == HttpStatusCode.Conflict)
+            {
+                if (await ReadMesocycleAsync(objectId, mesoId, cancellationToken) is { } stored)
+                {
+                    return stored;
+                }
+
+                // Conflicted a moment ago and gone now: deleted in between.
+                // Worth one more try at the same id, as Start does.
+                if (attempt == 0)
+                {
+                    continue;
+                }
+            }
+
             throw Failure(response, $"Storing the mesocycle '{name}' and pointing the user at it failed.");
         }
-
-        return new Mesocycle(mesoId, name, weeks, days);
     }
 
     /// <summary>
@@ -947,12 +980,19 @@ public sealed class GymStore(Container container)
     /// Names are not unique and nothing here checks them. Two templates called
     /// "Push" are a thing a person can legitimately want — the id is the
     /// identity, and the list shows what each one holds.
+    ///
+    /// Which is why a resend needs <paramref name="templateId"/>, the id the
+    /// client chose: with it, a save whose answer was lost is found by id and
+    /// answered with what it stored, including when it was the one that filled
+    /// the last place under the cap. Null mints an id here, and then a resend
+    /// is a second template.
     /// </summary>
     public async Task<DayTemplate?> CreateTemplateAsync(
         string objectId,
         string name,
         IReadOnlyList<PlannedExercise> plan,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        string? templateId = null)
     {
         var count = await CountAsync(
             objectId,
@@ -962,10 +1002,12 @@ public sealed class GymStore(Container container)
 
         if (count >= GymLimits.MaxTemplatesPerUser)
         {
-            return null;
+            return templateId is null
+                ? null
+                : await ReadTemplateAsync(objectId, templateId, cancellationToken);
         }
 
-        var templateId = GymIds.NewTemplateId();
+        templateId ??= GymIds.NewTemplateId();
 
         using var payload = SerializeTemplate(objectId, templateId, name, plan);
 
@@ -975,6 +1017,12 @@ public sealed class GymStore(Container container)
             WriteOptions,
             cancellationToken);
 
+        if (response.StatusCode == HttpStatusCode.Conflict
+            && await ReadTemplateAsync(objectId, templateId, cancellationToken) is { } stored)
+        {
+            return stored;
+        }
+
         if (!response.IsSuccessStatusCode)
         {
             throw Failure(response, $"Saving the day template '{name}' failed.");
@@ -982,6 +1030,12 @@ public sealed class GymStore(Container container)
 
         return new DayTemplate(templateId, name, plan);
     }
+
+    private async Task<DayTemplate?> ReadTemplateAsync(
+        string objectId,
+        string templateId,
+        CancellationToken cancellationToken) =>
+        (await PointReadAsync(objectId, templateId, DayTemplate.Read, cancellationToken))?.Value;
 
     /// <summary>
     /// Re-saves a template: a new name, a new plan, or both.
@@ -2921,7 +2975,7 @@ public sealed class GymStore(Container container)
         new(
             $"{what} {response.ErrorMessage}",
             response.StatusCode,
-            subStatusCode: 0,
+            subStatusCode: CosmosDiagnosticsHandler.SubStatus(response.Headers),
             activityId: response.Headers.ActivityId,
             requestCharge: response.Headers.RequestCharge);
 
@@ -2930,7 +2984,7 @@ public sealed class GymStore(Container container)
         new(
             $"{what} {response.ErrorMessage}",
             response.StatusCode,
-            subStatusCode: 0,
+            subStatusCode: CosmosDiagnosticsHandler.SubStatus(response.Headers),
             activityId: response.ActivityId,
             requestCharge: response.RequestCharge);
 }

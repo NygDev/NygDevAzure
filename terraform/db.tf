@@ -38,6 +38,20 @@ resource "azurerm_cosmosdb_account" "db" {
     consistency_level = "Session"
   }
 
+  # Point-in-time restore to any moment in the last seven days, started from
+  # the portal or the CLI. The default is a copy every four hours kept for
+  # eight, restored only by a support request — thin cover for an API whose
+  # block delete has no undo. The 7-day tier stores its backups for free; a
+  # restore is charged by size. The 30-day tier is not free.
+  #
+  # One way: Azure does not turn continuous back into periodic, and azurerm
+  # answers that edit by replacing the account and everything in it. Do not
+  # remove this block or change its type.
+  backup {
+    type = "Continuous"
+    tier = "Continuous7Days"
+  }
+
   geo_location {
     location          = azurerm_resource_group.databases.location
     failover_priority = 0

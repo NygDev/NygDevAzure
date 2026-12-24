@@ -26,9 +26,10 @@ namespace ApiFunctionApp.Gym;
 /// </list>
 ///
 /// The mesocycle and the day template are the exceptions: their natural keys
-/// are generated here, because nothing about either one is unique enough to
-/// name it by. A template's name least of all — it is renameable, and two of
-/// them may share one.
+/// are generated — by the client, so that a resent create names the same
+/// document, or here when it sends none — because nothing about either one is
+/// unique enough to name it by. A template's name least of all — it is
+/// renameable, and two of them may share one.
 ///
 /// A custom exercise goes the other way. Its name <em>is</em> its identity —
 /// plans and sessions store exercises by name, so two records with one name
@@ -226,6 +227,12 @@ internal static class GymIds
     }
 
     /// <summary>
+    /// Crockford's alphabet: no I, L, O or U, so an id read aloud or copied by
+    /// hand has no character that can be confused for another.
+    /// </summary>
+    private const string Alphabet = "0123456789abcdefghjkmnpqrstvwxyz";
+
+    /// <summary>
     /// A ULID, lowercase Crockford base32.
     ///
     /// 48 bits of millisecond timestamp followed by 80 bits of randomness, so
@@ -238,10 +245,6 @@ internal static class GymIds
     /// </summary>
     private static string NewUlid()
     {
-        // Crockford's alphabet: no I, L, O or U, so an id read aloud or copied
-        // by hand has no character that can be confused for another.
-        const string Alphabet = "0123456789abcdefghjkmnpqrstvwxyz";
-
         var timestamp = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
 
         Span<byte> randomness = stackalloc byte[10];
@@ -283,6 +286,53 @@ internal static class GymIds
 
         return new string(id);
     }
+
+    /// <summary>
+    /// Whether a client's id for something it is creating is one this could
+    /// have minted: a lowercase ULID, stamped within a day of now.
+    ///
+    /// The client chooses the id so that a create resent after a lost response
+    /// names the same document as the first attempt. The shape is checked
+    /// because the lists sort on it, and the timestamp for the same reason: a
+    /// phone with its clock set to next year would otherwise file a block that
+    /// stays at the top of the list until then. A day either way is the slack
+    /// <see cref="TryReadDate"/> allows, and far longer than a resend waits.
+    /// </summary>
+    public static bool IsNewUlid(string id)
+    {
+        // 26 characters hold 130 bits and a ULID is 128, so the first is
+        // never above 7.
+        if (id.Length != 26 || id[0] > '7')
+        {
+            return false;
+        }
+
+        long timestamp = 0;
+
+        for (var i = 0; i < id.Length; i++)
+        {
+            var value = Alphabet.IndexOf(id[i]);
+
+            if (value < 0)
+            {
+                return false;
+            }
+
+            // The first ten characters are the 48-bit timestamp.
+            if (i < 10)
+            {
+                timestamp = (timestamp << 5) | (uint)value;
+            }
+        }
+
+        var age = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() - timestamp;
+
+        return Math.Abs(age) <= (long)TimeSpan.FromDays(1).TotalMilliseconds;
+    }
+
+    /// <summary>The same, for a template's id, which carries its prefix.</summary>
+    public static bool IsNewTemplateId(string id) =>
+        id.StartsWith(TemplatePrefix, StringComparison.Ordinal) && IsNewUlid(id[TemplatePrefix.Length..]);
 
     /// <summary>
     /// Whether a string is safe to use as an id we were handed rather than one

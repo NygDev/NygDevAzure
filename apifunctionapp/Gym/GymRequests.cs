@@ -40,6 +40,34 @@ internal static class GymRequests
     }
 
     /// <summary>
+    /// The optional <c>id</c> on the two creates whose documents have no
+    /// natural key, a block and a day template. Sending one is what makes the
+    /// create safe to resend; see <see cref="GymIds.IsNewUlid"/>.
+    /// </summary>
+    public static bool TryReadNewId(
+        JsonElement body,
+        Func<string, bool> isNewId,
+        string shape,
+        out string? id,
+        out string error)
+    {
+        if (!GymJson.TryReadOptionalString(body, "id", GymLimits.MaxTagLength, out id, out error))
+        {
+            return false;
+        }
+
+        if (id is not null && !isNewId(id))
+        {
+            error = $"'id' is '{id}', expected {shape} made within the last day. It is there so a "
+                + "create can be sent again without making a second copy; leave it out and the API "
+                + "makes one.";
+            return false;
+        }
+
+        return true;
+    }
+
+    /// <summary>
     /// <c>PATCH /api/gym/mesocycles/{id}</c> — the Plan tab editing one.
     ///
     /// Every field is optional and an absent one is left alone, which is what

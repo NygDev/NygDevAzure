@@ -2,6 +2,7 @@ using System.Net;
 using System.Runtime.CompilerServices;
 using System.Text;
 using Microsoft.Azure.Cosmos;
+using Microsoft.Extensions.Logging;
 using Xunit;
 
 namespace ApiFunctionApp.Tests;
@@ -49,6 +50,9 @@ public sealed class CosmosFixture : IAsyncLifetime
 
     public Interceptor Interceptor { get; } = new();
 
+    /// <summary>What <see cref="CosmosDiagnosticsHandler"/> logged, in order.</summary>
+    public LogRecorder<CosmosDiagnosticsHandler> Diagnostics { get; } = new();
+
     public Container Container { get; private set; } = null!;
 
     public async ValueTask InitializeAsync()
@@ -66,7 +70,10 @@ public sealed class CosmosFixture : IAsyncLifetime
             ConnectionMode = ConnectionMode.Gateway,
             LimitToEndpoint = true,
             EnableContentResponseOnWrite = false,
-            CustomHandlers = { Interceptor },
+
+            // The app's own handler outermost, so it sees what the interceptor
+            // answers the way it sees what the SDK does.
+            CustomHandlers = { new CosmosDiagnosticsHandler(Diagnostics), Interceptor },
         };
 
         if (new Uri(Endpoint).IsLoopback)
@@ -163,7 +170,11 @@ public sealed class Interceptor : RequestHandler
 
     /// <summary>Answers the next matching request with <paramref name="status"/>, unsent.</summary>
     public void Fail(Func<RequestMessage, bool> matches, HttpStatusCode status) =>
-        Add(matches, () => Task.FromResult<ResponseMessage?>(new ResponseMessage(status)));
+        Answer(matches, () => new ResponseMessage(status));
+
+    /// <summary>Answers the next matching request with <paramref name="answer"/>, unsent.</summary>
+    public void Answer(Func<RequestMessage, bool> matches, Func<ResponseMessage> answer) =>
+        Add(matches, () => Task.FromResult<ResponseMessage?>(answer()));
 
     public void Clear()
     {
@@ -201,6 +212,42 @@ public sealed class Interceptor : RequestHandler
         lock (gate)
         {
             hooks.Add((matches, run));
+        }
+    }
+}
+
+/// <summary>A logger that keeps the messages written to it.</summary>
+public sealed class LogRecorder<T> : ILogger<T>
+{
+    private readonly Lock gate = new();
+    private readonly List<string> messages = [];
+
+    public IReadOnlyList<string> Messages
+    {
+        get
+        {
+            lock (gate)
+            {
+                return messages.ToArray();
+            }
+        }
+    }
+
+    public IDisposable? BeginScope<TState>(TState state)
+        where TState : notnull => null;
+
+    public bool IsEnabled(LogLevel logLevel) => true;
+
+    public void Log<TState>(
+        LogLevel logLevel,
+        EventId eventId,
+        TState state,
+        Exception? exception,
+        Func<TState, Exception?, string> formatter)
+    {
+        lock (gate)
+        {
+            messages.Add(formatter(state, exception));
         }
     }
 }

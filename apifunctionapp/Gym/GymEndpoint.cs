@@ -60,9 +60,12 @@ internal static class GymEndpoint
         {
             return await body(objectId, budget.Token);
         }
-        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+        catch (OperationCanceledException ex) when (!cancellationToken.IsCancellationRequested)
         {
-            logger.LogError("A gym request did not finish inside {Budget} seconds.", Budget.TotalSeconds);
+            // With the exception: the SDK's own cancellation carries the
+            // request's diagnostics, which is where a throttle that outlasted
+            // the budget says so.
+            logger.LogError(ex, "A gym request did not finish inside {Budget} seconds.", Budget.TotalSeconds);
 
             return Failure(
                 HttpStatusCode.ServiceUnavailable,
@@ -70,7 +73,8 @@ internal static class GymEndpoint
                 $"The request did not finish within {Budget.TotalSeconds:0} seconds and was abandoned. "
                 + "Nothing here takes that long when the account is healthy, so this is throttling or a "
                 + "cold start rather than the size of the request. Every write in this API is safe to "
-                + "retry — the guarded ones answer 'already recorded' rather than duplicating.");
+                + "retry — the guarded ones answer 'already recorded' rather than duplicating, and "
+                + "creating a block or a template finds the first one when it is sent with the same 'id'.");
         }
         catch (CosmosException ex)
         {

@@ -272,7 +272,7 @@ public sealed class WhoopStore(Container container)
         throw new CosmosException(
             response.ErrorMessage ?? $"{what} failed.",
             response.StatusCode,
-            subStatusCode: 0,
+            subStatusCode: CosmosDiagnosticsHandler.SubStatus(response.Headers),
             activityId: response.Headers.ActivityId,
             requestCharge: response.Headers.RequestCharge);
     }

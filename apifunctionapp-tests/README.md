@@ -12,6 +12,11 @@ throwaway container. The container uses the same opt-in indexing policy as
 a submit does after it has landed — planning the day — and that a failure there
 does not turn the submit into an error.
 
+`CreateRetryTests` goes through the functions too, creating a block or a template
+twice under one client-chosen `id`. `CustomExerciseTests` saves an exercise with
+every field set and reads it back through the list. `DiagnosticsTests` checks
+what `CosmosDiagnosticsHandler` logs and what it leaves out.
+
 If `GYM_TEST_COSMOS_ENDPOINT` is not set, every test reports as skipped, so a
 plain `dotnet test` stays green on a machine with no emulator. The PR build
 (`.github/workflows/pr-build.yml`) runs the emulator below as a service
