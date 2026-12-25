@@ -98,7 +98,12 @@ public sealed class CosmosFixture : IAsyncLifetime
             IndexingPolicy = new IndexingPolicy
             {
                 IndexingMode = IndexingMode.Consistent,
-                IncludedPaths = { new IncludedPath { Path = "/type/?" }, new IncludedPath { Path = "/mesoId/?" } },
+                IncludedPaths =
+                {
+                    new IncludedPath { Path = "/type/?" },
+                    new IncludedPath { Path = "/mesoId/?" },
+                    new IncludedPath { Path = "/objectId/?" },
+                },
                 ExcludedPaths = { new ExcludedPath { Path = "/*" } },
             },
         };

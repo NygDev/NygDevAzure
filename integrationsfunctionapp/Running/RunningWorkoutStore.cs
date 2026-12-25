@@ -40,11 +40,12 @@ public sealed class RunningWorkoutStore(Container container)
     /// not be used and why.
     ///
     /// Both halves of the filter are indexed — /sport_name and /score_state,
-    /// the only two paths in the container's policy — so this seeks rather
-    /// than scans, and the charge falls to the runs it actually returns
-    /// instead of every workout ever stored. The partition key narrows it
-    /// again before that: /type is what Cosmos routes on, so the cycles, sleep
-    /// and recovery records sitting beside these are never touched.
+    /// the only paths in the container's policy beside the partition key — so
+    /// this seeks rather than scans, and the charge falls to the runs it
+    /// actually returns instead of every workout ever stored. The partition key
+    /// narrows it again before that: /type is what Cosmos routes on, so the
+    /// cycles, sleep and recovery records sitting beside these are never
+    /// touched.
     ///
     /// EnableScanInQuery is deliberately not set. Without it a filter on a
     /// path the policy does not cover is refused outright, which is the answer
