@@ -86,14 +86,15 @@ model {
   house = static-web-app 'House model' {
     technology 'Azure Static Web App — Free SKU, westeurope'
     description '
-      nygdevhouse — a 3D model of the house at hus.nygard.dev, shared by link.
-      It asks search engines not to index it.
+      nygdevhouse — a 3D model of the house at hus.nygard.dev, behind a
+      sign-in. Static Web Apps checks it: only accounts invited to the owner
+      role get in.
 
       The only site whose content lives in this repository. house/ is an
       index.html, its copy of three.js and a .glb, written by the house-twin build
       tools and committed; the build runs locally because its inputs are
-      photos and drawings kept out of a public repository. No API, no
-      sign-in, no data: the page only draws.
+      photos and drawings kept out of a public repository. No API
+      and no data: the page only draws.
     '
   }
 
@@ -421,7 +422,7 @@ model {
   // Journey 5 — the house model
   // =======================================================================
 
-  user -> house 'Opens the shared link to the house model'
+  user -> house 'Signs in and opens the house model'
 
   // =======================================================================
   // Journey 4 — gym.nygard.dev and gymbro.nygard.dev
