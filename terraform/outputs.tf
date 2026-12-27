@@ -79,7 +79,7 @@ output "gymbro_static_site_hostname" {
 }
 
 output "house_site_url" {
-  description = "Public address of the 3D house model. Anyone with the link can open it; the site asks search engines not to index it. Content is house/ in this repository, deployed by deploy-house.yml."
+  description = "Default address of the 3D house model, also at hus.nygard.dev. Sign-in is required on both. Content is deployed from the private nygdevhouse repository."
   value       = "https://${azurerm_static_web_app.nygdevhouse.default_host_name}"
 }
 

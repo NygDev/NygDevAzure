@@ -130,7 +130,7 @@ other pages draw exactly as before.
 
 | View | What it answers |
 | --- | --- |
-| `house` | A page and a 3D file, and why its content is the one site built from this repository |
+| `house` | A page and a 3D file, who can open it, and why its content is in a private repository |
 
 ### The plane that builds it
 

@@ -9,11 +9,10 @@ views {
       Nothing is called and nothing is stored: there is no API and no data
       behind it.
 
-      What is unusual is where the content comes from. It is the one site
-      whose files live in this repository, and they are build output rather
-      than source: house-twin/ holds the tools that write them, and those run
-      on the owner’s machine because their inputs are kept out of a public
-      repository. Committing house/ is what deploys it — see `delivery`.
+      What is unusual is where the content comes from: a private repository
+      of its own, nygdevhouse, because this one and nygdevweb are public.
+      That repository builds and deploys it; this one only creates the empty
+      Static Web App.
     '
 
     include
