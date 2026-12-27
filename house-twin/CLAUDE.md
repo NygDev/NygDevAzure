@@ -5,10 +5,12 @@ A 3D model of our house (1349 Rykkinn) built from the Anticimex plan sketches an
 - This project lives in `house-twin/` in the NygDevAzure repo, which is public on GitHub. Before September 2026 it was a separate, unversioned folder.
 - **Some data is local only.** `.gitignore` keeps these out of git: the source photos, the plan sketches, the drawings and the map in `source/`, and the sales prospectus PDF. They are not ours to publish. The build still needs them, so they exist only on the owner's disk; keep a backup elsewhere. `source/photos/match.json` is tracked. A fresh clone can't trace the plans until `source/` is copied back in, but it can rebuild the page (see Rules).
 - Live page: https://claude.ai/artifact/E8JoapBerM672tRUuS9L6b. Republish `out/mallingsrudveien-30.html` to this URL; don't create a new one.
-- Public page: https://hus.nygard.dev, the Azure Static Web App `nygdevhouse` (Free tier). It serves `../house/`, the built output.
+- Website, sign-in required: https://hus.nygard.dev, the Azure Static Web App `nygdevhouse` (Free tier). It serves `../house/`, the built output.
   - To update it, run `python3 tools/site.py` after `shot.py export`. It writes `../house/index.html`, `three.min.js` and the `.glb`. Then commit on a branch.
   - Merging to master deploys it through `deploy-house.yml`. That workflow only watches `house/`, so changes here in `house-twin/` don't redeploy anything.
-  - The site is served with `noindex`, so search engines skip it; anyone with the link can open it.
+  - Only people with the `owner` role can open it. `../house/staticwebapp.config.json` holds the rule; `site.py` leaves that file alone. Invite people in the Azure portal: `nygdevhouse` → Role management.
+  - The first matching route wins, so every route added to that file needs its own `allowedRoles`. Without it, that path is public.
+  - The sign-in covers the website only. This repo is public, so anything private written to `../house/` or `house-twin/` can still be read on GitHub.
 - Owner: Theodor. He prefers short answers and good approximations now over perfect data later.
 
 ## Build
@@ -23,7 +25,7 @@ python3 tools/make.py         # web/head.part + web/body.part + build/*.json -> 
 python3 tools/shot.py export  # headless screenshots -> build/shots/, and out/*.glb
 python3 tools/check_glb.py    # reload the .glb in a plain viewer -> build/shots/glb_*.png
 python3 tools/match.py        # fit a camera to 3 photos, overlay the model -> build/shots/match_*.png
-python3 tools/site.py         # standalone index.html + .glb into ../house for the public site (or pass a folder)
+python3 tools/site.py         # standalone index.html + .glb into ../house for the website (or pass a folder)
 ```
 
 On Windows, use `.venv\Scripts\python.exe` instead of `python3`. To set it up in `house-twin/`: `python -m venv .venv`, then `pip install opencv-python-headless numpy playwright`, then `playwright install chromium`. The tools create `build/` and `out/` themselves.
@@ -45,7 +47,7 @@ Always look at `build/shots/` after a change and compare against `source/photos/
   - Loft: `34_…` (Loftstue looking into the dormer), `37_…` and `38_…` (Soverom 4), `42_…` (Soverom 2).
   - Ground floor: `stue-fireplace` (the Stue looking north at the fireplace) and `fireplace-closeup`.
   - `match.json` holds the reference points for `tools/match.py`.
-- `vendor/` holds three.js, bundled by esbuild and committed, so building the page doesn't need Node. `three.min.js` is only the parts the viewer uses, listed in `web/three.js`; anything new from three has to be added there. `three-tools.min.js` is the .glb exporter and loader for `shot.py` and `check_glb.py`, listed in `tools/three-tools.js`. `make.py` inlines the first into the one-file page; `site.py` copies it next to `index.html`, so the public site loads no script from anywhere else.
+- `vendor/` holds three.js, bundled by esbuild and committed, so building the page doesn't need Node. `three.min.js` is only the parts the viewer uses, listed in `web/three.js`; anything new from three has to be added there. `three-tools.min.js` is the .glb exporter and loader for `shot.py` and `check_glb.py`, listed in `tools/three-tools.js`. `make.py` inlines the first into the one-file page; `site.py` copies it next to `index.html`, so the website loads no script from anywhere else.
 - To update three.js (needs Node): `npm update && npm run build` in `house-twin/`, then the build from `make.py` on. `package.json` asks for the newest three and esbuild, with no lock file; the version in use is in the .glb's `generator`, and `window.__THREE__` in the page's console. three changes its shading and shadows between releases, so compare all of `build/shots/` with the ones from before, and read the migration guide in three's wiki.
 
 ## Coordinates and heights

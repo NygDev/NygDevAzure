@@ -80,8 +80,14 @@ resource "azurerm_static_web_app" "nygdevgymbro" {
   }
 }
 
-# The 3D model of the house at Mallingsrudveien 30, shared publicly by link.
-# Free SKU, like the rest: one static page and one .glb, no API, no sign-in.
+# The 3D model of the house at Mallingsrudveien 30, at hus.nygard.dev. Free SKU,
+# like the rest: one static page and one .glb, no API.
+#
+# Sign-in is required, and none of it is configured here. The rule is in
+# house/staticwebapp.config.json, which admits only the "owner" role. Who has
+# that role is set by invitation in the portal (Role management on the app):
+# azurerm has no resource for it, and Free allows 25 people. Replacing this
+# resource loses those invitations, so they would have to be sent again.
 #
 # Unlike the four above, its content lives in this repository, in house/, and is
 # deployed by deploy-house.yml in this repository. house/ is build output: the
@@ -89,9 +95,8 @@ resource "azurerm_static_web_app" "nygdevgymbro" {
 # The build is run locally and its result committed, because its inputs (photos,
 # drawings, the sales prospectus) are kept out of this public repository.
 #
-# It has no custom domain yet. Adding one (hus.nygard.dev, say) is the same
-# manual step as for the others: the CNAME at the DNS host, then the domain on
-# the app in the portal.
+# The custom domain is a manual step, as for the others: the CNAME at the DNS
+# host, then the domain on the app in the portal.
 resource "azurerm_static_web_app" "nygdevhouse" {
   name                = "nygdevhouse"
   resource_group_name = var.web_resource_group

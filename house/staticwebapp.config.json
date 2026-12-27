@@ -5,11 +5,22 @@
   "routes": [
     {
       "route": "/mallingsrudveien-30.glb",
+      "allowedRoles": ["owner"],
       "headers": {
         "Content-Disposition": "attachment; filename=\"mallingsrudveien-30.glb\""
       }
+    },
+    {
+      "route": "/*",
+      "allowedRoles": ["owner"]
     }
   ],
+  "responseOverrides": {
+    "401": {
+      "statusCode": 302,
+      "redirect": "/.auth/login/aad"
+    }
+  },
   "globalHeaders": {
     "X-Robots-Tag": "noindex",
     "X-Content-Type-Options": "nosniff",

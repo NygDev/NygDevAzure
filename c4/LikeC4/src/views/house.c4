@@ -3,11 +3,11 @@ views {
   view house {
     title 'The house model'
     description '
-      Journey five, and the smallest. A link opens a free-tier Static Web App
-      serving one page, its own copy of three.js and a .glb, and the page
-      draws the house in the browser. Nothing is called
-      and nothing is stored: there is no API, no sign-in and no data behind
-      it.
+      Journey five, and the smallest. A free-tier Static Web App asks for a
+      sign-in, admits only invited accounts, and serves one page, its own
+      copy of three.js and a .glb. The page draws the house in the browser.
+      Nothing is called and nothing is stored: there is no API and no data
+      behind it.
 
       What is unusual is where the content comes from. It is the one site
       whose files live in this repository, and they are build output rather
