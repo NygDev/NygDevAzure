@@ -90,11 +90,9 @@ model {
       sign-in. Static Web Apps checks it: only accounts invited to the owner
       role get in.
 
-      The only site whose content lives in this repository. house/ is an
-      index.html, its copy of three.js and a .glb, written by the house-twin build
-      tools and committed; the build runs locally because its inputs are
-      photos and drawings kept out of a public repository. No API
-      and no data: the page only draws.
+      An index.html, its copy of three.js and a .glb, deployed from the
+      private nygdevhouse repository. No API and no data: the page only
+      draws.
     '
   }
 
