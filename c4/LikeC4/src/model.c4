@@ -96,6 +96,24 @@ model {
     '
   }
 
+  claude = external-system 'Claude' {
+    technology 'claude.ai custom connector'
+    description 'Calls the house MCP server on behalf of the person signed in to it'
+  }
+
+  houseMcp = function-app 'House MCP' {
+    technology 'Azure Functions — .NET 11 isolated, Flex Consumption'
+    description '
+      func-nygdev-house — an MCP server with the facts about the house, and
+      its tasks and budget. The facts are files deployed with the app from
+      the private nygdevhouse repository; the rest is in db/house.
+
+      Easy Auth admits only tokens for the House MCP registration, obtained
+      by the separate one Claude signs in as, and held by the object ids
+      terraform lists.
+    '
+  }
+
   rpg = virtual-machine 'RPG Server' {
     technology 'Azure Linux VM — Standard_B2s, Ubuntu 26.04 LTS minimal'
     description '
@@ -227,11 +245,11 @@ model {
   cosmos = cosmos-db 'Cosmos DB' {
     technology 'Azure Cosmos DB (NoSQL) — free tier, autoscale to 1000 RU/s'
     description '
-      nygdev-cosmos-db, one account holding two containers that share nothing
+      nygdev-cosmos-db, one account holding three containers that share nothing
       but the throughput — one database, db, autoscaling to 1000 RU/s across
-      both. Local auth is off, so Entra role assignments are the only way in,
+      them. Local auth is off, so Entra role assignments are the only way in,
       and each is scoped to a single container rather than to the account. So
-      neither app can read what the other writes, which matters most in one
+      no app can read what another writes, which matters most in one
       direction: `gym` is partitioned per user and is the tenancy boundary.
 
       Session consistency, and the training log is what asked for it: log a
@@ -249,6 +267,14 @@ model {
 
         Indexed opt-in, /* excluded: /sport_name and /score_state are the
         only paths included, for the dashboard build reading scored runs.
+      '
+    }
+
+    house = cosmos-container 'house' {
+      technology 'db/house — partitioned on /type'
+      description '
+        Notes, tasks, expenses and budgets for the one household. Reached by
+        id-nygdev-house alone. Only the partition key is indexed.
       '
     }
 
@@ -421,6 +447,9 @@ model {
   // =======================================================================
 
   user -> house 'Signs in and opens the house model'
+  user -> claude 'Asks about the house, its tasks and its budget'
+  claude -> houseMcp 'Calls the tools over MCP' #signed-in
+  houseMcp -> cosmos.house 'Reads and writes notes, tasks, expenses and budgets' #managed-identity
 
   // =======================================================================
   // Journey 4 — gym.nygard.dev and gymbro.nygard.dev

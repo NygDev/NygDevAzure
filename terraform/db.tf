@@ -60,7 +60,7 @@ resource "azurerm_cosmosdb_account" "db" {
   tags = local.common_tags
 
   # Terraform refuses any plan that would destroy or replace this. The same
-  # guard is on the database and both containers, since losing any of the four
+  # guard is on the database and every container, since losing any of the first four
   # loses the training log. It holds when Terraform Apply is run with
   # allow_destroy ticked, which switches off that workflow's own check.
   #

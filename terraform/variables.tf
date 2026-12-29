@@ -117,3 +117,21 @@ variable "gymlog_client_id" {
   type        = string
   default     = "f6922f08-71f3-492d-953d-a294fb5acf16"
 }
+
+variable "house_mcp_client_id" {
+  description = "Application (client) ID of the House MCP registration in Entra ID, which stands for the server. Created by hand like GymLog; the steps are in mcp/README.md in the nygdevhouse repository. Not a secret."
+  type        = string
+  default     = "eb3f16fb-6ce8-450b-826c-f3d3fdf2c926"
+}
+
+variable "house_mcp_claude_client_id" {
+  description = "Application (client) ID of the House MCP Claude registration, which Claude signs in as. Created by hand in the same steps. Not a secret."
+  type        = string
+  default     = "5504d8d8-c219-4787-bdd0-32d4f0710afc"
+}
+
+variable "house_mcp_members" {
+  description = "Entra object IDs that may use the house MCP server besides the owner."
+  type        = list(string)
+  default     = []
+}
