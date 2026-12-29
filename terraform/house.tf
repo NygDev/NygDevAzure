@@ -115,9 +115,10 @@ resource "azurerm_function_app_flex_consumption" "house" {
   # No CORS: Claude calls from its servers, not from a browser.
   site_config {}
 
-  # The only lock on the MCP endpoint. The app's host.json switches off the
-  # function key the endpoint would otherwise want, because Claude signs in with
-  # OAuth and can't send one. Never turn auth_enabled off here.
+  # The lock on the MCP endpoint. The app's host.json switches off the function
+  # key the endpoint would otherwise want, because Claude signs in with OAuth and
+  # can't send one. Don't turn auth_enabled off: the app then refuses every tool
+  # call, since nothing would vouch for the caller.
   auth_settings_v2 {
     auth_enabled           = true
     require_authentication = true
@@ -134,8 +135,11 @@ resource "azurerm_function_app_flex_consumption" "house" {
         "api://${var.house_mcp_client_id}",
       ]
 
-      # Claude signs in as the registration itself, with its id and secret.
-      allowed_applications = [var.house_mcp_client_id]
+      # Claude signs in as a registration of its own, with that one's id and
+      # secret. Entra won't renew a token that an app holds for itself
+      # (AADSTS90009), so with a single registration Claude would have to be
+      # reconnected about every hour.
+      allowed_applications = [var.house_mcp_claude_client_id]
       allowed_identities   = local.house_mcp_users
     }
 

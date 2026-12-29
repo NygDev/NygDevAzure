@@ -108,8 +108,9 @@ model {
       its tasks and budget. The facts are files deployed with the app from
       the private nygdevhouse repository; the rest is in db/house.
 
-      Easy Auth admits only tokens from the House MCP registration, held by
-      the object ids terraform lists.
+      Easy Auth admits only tokens for the House MCP registration, obtained
+      by the separate one Claude signs in as, and held by the object ids
+      terraform lists.
     '
   }
 
