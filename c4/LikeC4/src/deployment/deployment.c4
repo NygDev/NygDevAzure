@@ -163,7 +163,7 @@ deployment {
 
     rgNetwork = resource-group 'rg-nygdev-network' {
       pip = public-ip 'rpg-pip' {
-        description 'Static public IP, DNS label "rpg" — rpg.norwayeast.cloudapp.azure.com'
+        description 'Static public IP, DNS label "rpg" — rpg.norwayeast.cloudapp.azure.com. Exists only while rpg_public_ip is true in terraform; currently off'
       }
 
       vnetMain = vnet 'nygdev-vnet' {

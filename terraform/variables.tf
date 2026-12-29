@@ -34,6 +34,12 @@ variable "vm_size" {
   default     = "Standard_B2s"
 }
 
+variable "rpg_public_ip" {
+  description = "Whether the RPG VM has its public IP. Off while the server is not in use; rpg.nygard.dev needs its CNAME removed while off and restored when on"
+  type        = bool
+  default     = false
+}
+
 variable "admin_username" {
   description = "Admin username for the VM"
   type        = string

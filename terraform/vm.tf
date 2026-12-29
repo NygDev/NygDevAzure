@@ -14,7 +14,7 @@ resource "azurerm_network_interface" "vm" {
     name                          = "ipconfig1"
     subnet_id                     = azurerm_subnet.rpg.id
     private_ip_address_allocation = "Dynamic"
-    public_ip_address_id          = azurerm_public_ip.foundry.id
+    public_ip_address_id          = one(azurerm_public_ip.foundry[*].id)
   }
 
   tags = local.common_tags

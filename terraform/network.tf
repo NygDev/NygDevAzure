@@ -5,14 +5,23 @@ resource "azurerm_resource_group" "network" {
   tags     = local.common_tags
 }
 
-# Public IP
+# Public IP. Only exists while var.rpg_public_ip is true: a static address is
+# billed whether or not the VM behind it is running.
 resource "azurerm_public_ip" "foundry" {
+  count = var.rpg_public_ip ? 1 : 0
+
   name                = "rpg-pip"
   location            = azurerm_resource_group.network.location
   resource_group_name = azurerm_resource_group.network.name
   allocation_method   = "Static"
   domain_name_label   = "rpg"
   tags                = local.common_tags
+
+  # Azure refuses to delete an address a NIC still holds. This orders the
+  # delete after the NIC update that lets go of it.
+  lifecycle {
+    create_before_destroy = true
+  }
 }
 
 # Network Security Group
