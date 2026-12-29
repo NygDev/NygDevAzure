@@ -112,3 +112,8 @@ output "integrations_function_app_hostname" {
   value       = azurerm_function_app_flex_consumption.integrations.default_hostname
 }
 
+
+output "house_mcp_url" {
+  description = "The house MCP server. Add it to Claude as a custom connector, and list it among the identifier URIs of the House MCP registration: Claude sends this URL as the token's resource, and Entra refuses one it doesn't know."
+  value       = "https://${azurerm_function_app_flex_consumption.house.default_hostname}/runtime/webhooks/mcp"
+}

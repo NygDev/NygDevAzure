@@ -1,23 +1,28 @@
 views {
 
   view house {
-    title 'The house model'
+    title 'The house'
     description '
-      Journey five, and the smallest. A free-tier Static Web App asks for a
-      sign-in, admits only invited accounts, and serves one page, its own
-      copy of three.js and a .glb. The page draws the house in the browser.
-      Nothing is called and nothing is stored: there is no API and no data
-      behind it.
+      Journey five, in two halves that do not touch. A free-tier Static Web
+      App asks for a sign-in, admits only invited accounts, and serves one
+      page, its own copy of three.js and a .glb. The page draws the house in
+      the browser, with no API and no data behind it.
+
+      The other half has no page. Claude calls an MCP server for facts about
+      the house, and to keep its tasks and budget in Cosmos.
 
       What is unusual is where the content comes from: a private repository
       of its own, nygdevhouse, because this one and nygdevweb are public.
-      That repository builds and deploys it; this one only creates the empty
-      Static Web App.
+      That repository builds and deploys both halves; this one only creates
+      the empty Static Web App and function app, and the container.
     '
 
     include
       user,
-      house
+      house,
+      claude,
+      houseMcp,
+      cosmos.house
 
     autoLayout LeftRight
   }

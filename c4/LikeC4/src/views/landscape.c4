@@ -12,7 +12,7 @@ views {
       gym.nygard.dev and gymbro.nygard.dev are two front doors on one
       training log — a phone and a desk, one API and one Cosmos partition
       behind them. The house model is a page and a 3D file, with nothing
-      behind it at all.
+      behind it at all; the MCP server beside it is on `house`.
 
       The depth is behind two of them. The running dashboard is a chain the
       Integrations app runs on a timer: WHOOP into Cosmos, Cosmos into charts, charts into
@@ -95,6 +95,7 @@ views {
       azure.rgConsumption.*,
       azure.rgConsumption.aspDotnet.*,
       azure.rgConsumption.aspIntegrations.*,
+      azure.rgConsumption.aspHouse.*,
       azure.rgConsumption.aspPs.*,
       azure.rgDb,
       azure.rgDb.*,
