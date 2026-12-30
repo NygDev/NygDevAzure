@@ -75,6 +75,11 @@ resource "azurerm_cosmosdb_sql_role_assignment" "house_cosmos" {
   scope               = "${azurerm_cosmosdb_account.db.id}/dbs/${azurerm_cosmosdb_sql_database.db.name}/colls/${azurerm_cosmosdb_sql_container.house.name}"
 }
 
+# Claude reaches it at mcp.hus.nygard.dev. The custom domain is a manual step, as
+# for the sites in staticsites.tf: the records at the DNS host, then the domain
+# and its free certificate on the app in the portal. The steps are in
+# mcp/README.md in the nygdevhouse repository. Replacing this resource loses the
+# domain, so it would have to be added again.
 resource "azurerm_function_app_flex_consumption" "house" {
   name                = "func-nygdev-house"
   resource_group_name = azurerm_resource_group.consumption.name
