@@ -104,9 +104,10 @@ model {
   houseMcp = function-app 'House MCP' {
     technology 'Azure Functions — .NET 11 isolated, Flex Consumption'
     description '
-      func-nygdev-house — an MCP server with the facts about the house, and
-      its tasks and budget. The facts are files deployed with the app from
-      the private nygdevhouse repository; the rest is in db/house.
+      func-nygdev-house, at mcp.hus.nygard.dev — an MCP server with the
+      facts about the house, and its tasks and budget. The facts are files
+      deployed with the app from the private nygdevhouse repository; the
+      rest is in db/house.
 
       Easy Auth admits only tokens for the House MCP registration, obtained
       by the separate one Claude signs in as, and held by the object ids
