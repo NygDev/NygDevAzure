@@ -126,6 +126,12 @@ jobs:
           terraform init -backend=false
           terraform validate
 
+      - name: Validate UpCloud
+        working-directory: terraform-upcloud
+        run: |
+          terraform init -backend=false
+          terraform validate
+
   automerge:
     needs: [api, integrations, likec4, terraform]
     if: github.event.pull_request.user.login == 'dependabot[bot]'
