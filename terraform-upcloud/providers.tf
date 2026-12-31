@@ -21,5 +21,5 @@ terraform {
 }
 
 # Authenticates with an API token from UPCLOUD_TOKEN, which
-# terraform-upcloud-apply.yml reads from Key Vault.
+# terraform-upcloud-apply.yml takes from the GitHub secret of that name.
 provider "upcloud" {}

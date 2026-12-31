@@ -1,7 +1,10 @@
 name: Terraform Apply (UpCloud)
 
 # The UpCloud counterpart of terraform-apply.yml. Azure is still logged in to,
-# for the state, the API token and the SSH key, but nothing in it is changed.
+# for the state and the SSH key, but nothing in it is changed.
+#
+# UpCloud has no OIDC login for GitHub, so its API token is the UPCLOUD_TOKEN
+# secret on the NygDevAzure environment, given only to the steps that call UpCloud.
 on:
   workflow_dispatch:
     inputs:
@@ -48,18 +51,6 @@ jobs:
           terraform_version: latest
           terraform_wrapper: false
 
-      # UpCloud has no OIDC login for GitHub, so its token is kept in Key Vault,
-      # put there by hand as UpCloudToken.
-      - name: 'Retrieve UpCloud token from Key Vault'
-        run: |
-          TOKEN=$(az keyvault secret show \
-            --vault-name ${{ secrets.AZURE_KEYVAULT_NAME }} \
-            --name UpCloudToken \
-            --query value \
-            --output tsv)
-          echo "::add-mask::$TOKEN"
-          echo "UPCLOUD_TOKEN=$TOKEN" >> "$GITHUB_ENV"
-
       - name: 'Retrieve SSH Public Key'
         run: |
           SSH_KEY=$(az sshkey show \
@@ -75,6 +66,8 @@ jobs:
 
       - name: 'Terraform Plan'
         working-directory: terraform-upcloud
+        env:
+          UPCLOUD_TOKEN: ${{ secrets.UPCLOUD_TOKEN }}
         run: terraform plan -input=false -out=tfplan
 
       - name: 'Stop if the plan destroys anything'
@@ -95,4 +88,6 @@ jobs:
       - name: 'Terraform Apply'
         if: ${{ !inputs.plan_only }}
         working-directory: terraform-upcloud
+        env:
+          UPCLOUD_TOKEN: ${{ secrets.UPCLOUD_TOKEN }}
         run: terraform apply -input=false tfplan
