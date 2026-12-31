@@ -1,7 +1,7 @@
 name: Terraform Apply (UpCloud)
 
 # The UpCloud counterpart of terraform-apply.yml. Azure is used
-# only for the state and the SSH key; nothing in it is changed.
+# only to hold the state.
 #
 # UpCloud has no OIDC login for GitHub, so its API token is the UPCLOUD_TOKEN
 # secret on the NygDevAzure environment, given only to the steps that call UpCloud.
@@ -35,30 +35,13 @@ jobs:
       ARM_SUBSCRIPTION_ID: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
       ARM_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
       ARM_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
-      TF_VAR_admin_username: ${{ secrets.AZURE_VM_USERNAME }}
     steps:
       - uses: actions/checkout@v7
-
-      - name: 'Az CLI login'
-        uses: azure/login@v3
-        with:
-          client-id: ${{ secrets.AZURE_CLIENT_ID }}
-          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
-          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
 
       - uses: hashicorp/setup-terraform@v4
         with:
           terraform_version: latest
           terraform_wrapper: false
-
-      - name: 'Retrieve SSH Public Key'
-        run: |
-          SSH_KEY=$(az sshkey show \
-            --resource-group rg-nygdev-security \
-            --name nygdev-ed25519 \
-            --query publicKey \
-            --output tsv)
-          echo "TF_VAR_ssh_public_key=$SSH_KEY" >> "$GITHUB_ENV"
 
       - name: 'Terraform Init'
         working-directory: terraform-upcloud

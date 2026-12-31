@@ -30,9 +30,12 @@ resource "upcloud_server" "debian-1cpu-4gb-no-svg1" {
     type              = "public"
   }
 
+  # The public half of the key kept in Bitwarden, also saved in the UpCloud
+  # account as "BitWarden"; the provider cannot read it from there. Changing
+  # anything in this block replaces the server.
   login {
-    user            = var.admin_username
-    keys            = [var.ssh_public_key]
+    user            = "admthenyg"
+    keys            = ["ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAID49h5mvPQdVQ7POFueqLTJfSXh9+kKnQEGzH0WhGO6N"]
     create_password = false
   }
 }
