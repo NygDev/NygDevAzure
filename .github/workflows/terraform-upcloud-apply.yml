@@ -1,0 +1,93 @@
+name: Terraform Apply (UpCloud)
+
+# The UpCloud counterpart of terraform-apply.yml. Azure is used
+# only for the state and the SSH key; nothing in it is changed.
+#
+# UpCloud has no OIDC login for GitHub, so its API token is the UPCLOUD_TOKEN
+# secret on the NygDevAzure environment, given only to the steps that call UpCloud.
+on:
+  workflow_dispatch:
+    inputs:
+      plan_only:
+        description: Show the plan without applying it
+        type: boolean
+        default: true
+      allow_destroy:
+        description: Apply even if the plan destroys or replaces a resource
+        type: boolean
+        default: false
+
+permissions:
+  id-token: write
+  contents: read
+
+concurrency:
+  group: terraform-upcloud-apply
+  cancel-in-progress: false
+
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    environment: NygDevAzure
+    env:
+      # For the state backend.
+      ARM_USE_OIDC: "true"
+      ARM_SUBSCRIPTION_ID: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+      ARM_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
+      ARM_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
+      TF_VAR_admin_username: ${{ secrets.AZURE_VM_USERNAME }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: 'Az CLI login'
+        uses: azure/login@v3
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      - uses: hashicorp/setup-terraform@v4
+        with:
+          terraform_version: latest
+          terraform_wrapper: false
+
+      - name: 'Retrieve SSH Public Key'
+        run: |
+          SSH_KEY=$(az sshkey show \
+            --resource-group rg-nygdev-security \
+            --name nygdev-ed25519 \
+            --query publicKey \
+            --output tsv)
+          echo "TF_VAR_ssh_public_key=$SSH_KEY" >> "$GITHUB_ENV"
+
+      - name: 'Terraform Init'
+        working-directory: terraform-upcloud
+        run: terraform init -input=false
+
+      - name: 'Terraform Plan'
+        working-directory: terraform-upcloud
+        env:
+          UPCLOUD_TOKEN: ${{ secrets.UPCLOUD_TOKEN }}
+        run: terraform plan -input=false -out=tfplan
+
+      - name: 'Stop if the plan destroys anything'
+        if: ${{ !inputs.plan_only && !inputs.allow_destroy }}
+        working-directory: terraform-upcloud
+        run: |
+          # Addresses only: the plan's JSON holds sensitive values in clear.
+          doomed=$(terraform show -json tfplan | jq -r '
+            .resource_changes[]?
+            | select(.change.actions | index("delete"))
+            | "\(.address) (\(if (.change.actions | length) > 1 then "replace" else "destroy" end))"')
+          if [ -n "$doomed" ]; then
+            while IFS= read -r line; do echo "::error::Would $line"; done <<<"$doomed"
+            echo "Nothing was applied. Read the plan above; if this is intended, run again with allow_destroy ticked."
+            exit 1
+          fi
+
+      - name: 'Terraform Apply'
+        if: ${{ !inputs.plan_only }}
+        working-directory: terraform-upcloud
+        env:
+          UPCLOUD_TOKEN: ${{ secrets.UPCLOUD_TOKEN }}
+        run: terraform apply -input=false tfplan
