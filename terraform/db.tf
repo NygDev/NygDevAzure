@@ -143,15 +143,11 @@ resource "azurerm_cosmosdb_sql_container" "primary" {
       path = "/type/?"
     }
 
+    # Cosmos excludes _etag as well, by itself. Don't declare it here: the
+    # provider skips it when it reads the policy back, so every plan would
+    # report it as missing and every apply would rewrite the container.
     excluded_path {
       path = "/*"
-    }
-
-    # Cosmos writes this into the policy whether or not it is asked to.
-    # Declaring it is what keeps `terraform plan` from reporting the same
-    # drift on every run.
-    excluded_path {
-      path = "/\"_etag\"/?"
     }
   }
 
@@ -231,15 +227,9 @@ resource "azurerm_cosmosdb_sql_container" "gym" {
       path = "/objectId/?"
     }
 
+    # And _etag, which Cosmos adds by itself. Not declared, as on primary.
     excluded_path {
       path = "/*"
-    }
-
-    # Cosmos writes this into the policy whether or not it is asked to, the
-    # same as on primary. Declaring it is what keeps `terraform plan`
-    # from reporting the same drift on every run.
-    excluded_path {
-      path = "/\"_etag\"/?"
     }
   }
 

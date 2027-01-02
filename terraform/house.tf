@@ -27,13 +27,9 @@ resource "azurerm_cosmosdb_sql_container" "house" {
       path = "/type/?"
     }
 
+    # And _etag, which Cosmos adds by itself. Not declared, as in db.tf.
     excluded_path {
       path = "/*"
-    }
-
-    # Cosmos adds this itself; declaring it keeps the plan free of drift.
-    excluded_path {
-      path = "/\"_etag\"/?"
     }
   }
 
