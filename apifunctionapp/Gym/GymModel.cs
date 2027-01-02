@@ -3,9 +3,9 @@ using System.Text.Json;
 namespace ApiFunctionApp.Gym;
 
 /// <summary>
-/// The four documents db/gym holds, and the shapes derived from them.
+/// The six documents db/gym holds, and the shapes derived from them.
 ///
-/// Four types, one discriminator, and deliberately smaller than the design's
+/// Six types, one discriminator, and deliberately smaller than the design's
 /// entity list — every omission is either derivable from what is stored or was
 /// read by nothing, and every one of them can be added and backfilled later
 /// without a migration. What is written down is what records a decision the

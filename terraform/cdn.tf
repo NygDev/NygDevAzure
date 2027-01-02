@@ -51,8 +51,8 @@ resource "azurerm_storage_container" "data" {
 # the local file from the uploaded blob, and a reworded exercise would sit in
 # the repo without ever reaching the CDN.
 #
-# What is uploaded is a gzipped copy, served with Content-Encoding: gzip: 8.5
-# kB of JSON is 1.1 kB on the wire, on every cold load of both front ends. Blob
+# What is uploaded is a gzipped copy, served with Content-Encoding: gzip: 45
+# kB of JSON is 7 kB on the wire, on every cold load of both front ends. Blob
 # storage does not compress on the way out, and it does not negotiate either —
 # it sends the stored bytes and the stored header to whoever asks — which is
 # fine here because the only readers are browsers, and every browser decodes

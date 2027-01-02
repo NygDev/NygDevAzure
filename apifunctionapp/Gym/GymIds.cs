@@ -14,12 +14,13 @@ namespace ApiFunctionApp.Gym;
 /// It is there so a document says what it is at a glance, and so an id can be
 /// rebuilt from a type and a natural key without ambiguity.
 ///
-/// Two of the four natural keys are the caller's to construct, and that is the
+/// Three of the six natural keys are the caller's to construct, and that is the
 /// point of them:
 ///
 /// <list type="bullet">
 /// <item>A user document is <c>user_{objectId}</c>, so "which block am I in" is
-/// a point read with nothing looked up first.</item>
+/// a point read with nothing looked up first. The preferences document is
+/// <c>preferences_{objectId}</c>, for the same reason.</item>
 /// <item>A session is <c>session_{local date}</c>, so resuming today's workout
 /// is a point read on today's date — no "which mesocycle, which cell was I on"
 /// round trip in front of it.</item>

@@ -9,16 +9,22 @@ on:
   pull_request:
     branches: [master]
 
+# A new push to a PR makes the run for the commit before it pointless.
+concurrency:
+  group: pr-build-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
 jobs:
-  # The solution builds the API app and its tests together. The tests need a
-  # Cosmos endpoint: without GYM_TEST_COSMOS_ENDPOINT every one of them reports
-  # as skipped and this job passes having checked nothing. So the vNext
+  # The solution builds the API app and its tests together. Nearly all of them
+  # need a Cosmos endpoint: without GYM_TEST_COSMOS_ENDPOINT those report as
+  # skipped and this job passes having checked next to nothing. So the vNext
   # emulator runs beside it, as apifunctionapp-tests/README.md runs it locally.
   api:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     services:
       cosmos:
         image: mcr.microsoft.com/cosmosdb/linux/azure-cosmos-emulator:vnext-preview
@@ -57,8 +63,11 @@ jobs:
       - name: Test
         run: dotnet test apifunctionapp/ApiFunctionApp.slnx -c Release
 
+  # Tests too, but these need nothing beside them: WHOOP and the vault are
+  # fakes, and the rest is arithmetic.
   integrations:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
 
@@ -68,19 +77,20 @@ jobs:
 
       # The Functions SDK generates and restores its extensions project in a
       # hook on the project's own Restore target, which a solution-level
-      # restore never runs. Left to `dotnet build` on the .slnx, the build
+      # restore never runs. Left to `dotnet test` on the .slnx, the build
       # falls back to restoring it mid-build and warns (AZFW0108). Restoring
       # the function app's project first runs the hook; the solution restore
       # that follows finds it done.
       - name: Restore
         run: dotnet restore integrationsfunctionapp/IntegrationsFunctionApp.csproj
 
-      - name: Build
-        run: dotnet build integrationsfunctionapp/IntegrationsFunctionApp.slnx -c Release
+      - name: Test
+        run: dotnet test integrationsfunctionapp/IntegrationsFunctionApp.slnx -c Release
 
   # Same steps as deploy-likec4.yml up to the deploy.
   likec4:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     defaults:
       run:
         working-directory: c4/LikeC4
@@ -95,7 +105,7 @@ jobs:
 
       - run: npm install
       - run: npx likec4 validate
-      - run: npx likec4 build -o dist --base /
+      - run: npx likec4 build -o dist --base / --no-build-webcomponent
 
   # No backend and no Azure login: this checks the configuration against the
   # newest Terraform and the newest azurerm (nothing pins either, by choice),
@@ -103,6 +113,7 @@ jobs:
   # fails here first, on whichever pull request runs next.
   terraform:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
 
@@ -136,6 +147,7 @@ jobs:
     needs: [api, integrations, likec4, terraform]
     if: github.event.pull_request.user.login == 'dependabot[bot]'
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     permissions:
       contents: write
       pull-requests: write
@@ -153,7 +165,9 @@ jobs:
       #
       # A merge made with GITHUB_TOKEN does not fire the push-triggered deploys,
       # so the ones whose paths the PR touched are dispatched on master
-      # explicitly. Terraform is never applied from here.
+      # explicitly. global.json holds the Functions SDK both .NET apps build
+      # with, so it deploys the two of them. Terraform is never applied from
+      # here.
       - name: Merge and deploy
         if: >-
           steps.meta.outputs.update-type == 'version-update:semver-minor' ||
@@ -162,10 +176,10 @@ jobs:
           files=$(gh pr diff "$PR_URL" --name-only)
           gh pr merge "$PR_URL" --merge --match-head-commit "${{ github.event.pull_request.head.sha }}"
 
-          if grep -q '^apifunctionapp/' <<<"$files"; then
+          if grep -qE '^(apifunctionapp/|global\.json$)' <<<"$files"; then
             gh workflow run deploy-api-function-app.yml --ref master
           fi
-          if grep -q '^integrationsfunctionapp/' <<<"$files"; then
+          if grep -qE '^(integrationsfunctionapp/|global\.json$)' <<<"$files"; then
             gh workflow run deploy-integrations-function-app.yml --ref master
           fi
           if grep -q '^c4/LikeC4/' <<<"$files"; then

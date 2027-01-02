@@ -97,10 +97,10 @@ views {
       is no console-built anything behind it — and Terraform Apply is the
       only thing that can run it.
 
-      That workflow is workflow_dispatch only, deliberately. There is no
-      plan step and no approval gate, so dispatching it by hand is the
-      decision point; a push to master does not rebuild a virtual machine on
-      its own.
+      That workflow is workflow_dispatch only, deliberately: dispatching it
+      by hand is the decision point, and a push to master does not rebuild a
+      virtual machine on its own. It plans first and stops if anything would
+      be destroyed or replaced, unless it was dispatched with allow_destroy.
 
       Two values it needs are not in the repository and are fetched at run
       time from rg-nygdev-security: the home IP the NSG opens SSH and the

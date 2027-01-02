@@ -34,7 +34,7 @@ model {
 
       srcIntegrations = source-files 'integrationsfunctionapp/**' {
         technology 'C# / .NET 11 isolated worker'
-        description 'The WHOOP endpoints, the two timers, and the running dashboard build'
+        description 'The WHOOP endpoints, the two timers, and the running dashboard build. Tested by integrationsfunctionapp-tests/, against fakes of WHOOP and the vault'
       }
 
       // Not code, and not deployed by a code pipeline: two JSON files that
@@ -73,25 +73,27 @@ model {
         technology 'deploy-likec4.yml — push to master on c4/LikeC4/**, and every Monday'
         description '
           Installs the newest likec4, runs likec4 validate (a broken model
-          fails the run before anything is touched), renders with likec4
-          build, then empties $web and uploads dist/ twice — everything as
-          no-cache, then assets/* again as immutable.
+          fails the run before anything is touched) and renders with likec4
+          build. Uploads the hashed assets first, scripts and styles gzipped
+          and everything in assets/ immutable, then the pages that name them
+          as no-cache, and last deletes whatever earlier builds left in $web.
+          So the site is whole at every moment of a deploy.
 
           No lockfile, by choice: every install takes the newest release, and
           the Monday run is what brings one in when nothing was pushed.
 
           Concurrency group deploy-likec4 with cancel-in-progress false,
-          because the delete-then-upload sequence must not interleave.
+          because two runs at once would each delete what the other uploaded.
         '
       }
 
       deployApi = workflow 'Deploy API Function App' {
-        technology 'deploy-api-function-app.yml — push to master on apifunctionapp/**, and every Monday'
+        technology 'deploy-api-function-app.yml — push to master on apifunctionapp/** or global.json, and every Monday'
         description 'dotnet publish -c Release, then Azure/functions-action@v1 to func-nygdev-api. A build failure stops the run before Azure is touched. Every package floats to its newest release (Version="*"), and the Monday run is what brings one in when nothing was pushed.'
       }
 
       deployIntegrations = workflow 'Deploy Integrations Function App' {
-        technology 'deploy-integrations-function-app.yml — push to master on integrationsfunctionapp/**, and every Monday'
+        technology 'deploy-integrations-function-app.yml — push to master on integrationsfunctionapp/** or global.json, and every Monday'
         description '
           The same two steps against func-nygdev-integrations. A second
           workflow rather than a matrix because the path filters are what
@@ -197,7 +199,7 @@ model {
   entra.ghOidc -> azurerm 'Authorises calls against (RBAC on the subscription)'
 
   // --- pipeline to Azure -------------------------------------------------
-  github.actions.deployC4 -> cdn.webSite 'Clears and re-uploads dist/ (az storage blob upload-batch)'
+  github.actions.deployC4 -> cdn.webSite 'Uploads dist/, then deletes what earlier builds left'
   github.actions.deployApi -> api 'Deploys the published worker'
   github.actions.deployIntegrations -> integrations 'Deploys the published worker'
   github.actions.deployFunc -> azadmin 'Deploys the function package'

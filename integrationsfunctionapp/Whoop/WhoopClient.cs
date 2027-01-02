@@ -32,6 +32,10 @@ public sealed class WhoopClient(
     // Renew a little early rather than discovering expiry as a 401 mid-request.
     private static readonly TimeSpan ExpiryMargin = TimeSpan.FromMinutes(2);
 
+    // Room for the token request's own 30-second timeout and a vault write
+    // that had to be retried. Both normally take well under a second.
+    private static readonly TimeSpan ExchangeTimeout = TimeSpan.FromMinutes(1);
+
     // WHOOP kills the old refresh token the instant it issues a new one, so two
     // refreshes racing would leave one caller holding a token the vault no
     // longer knows about and the vault holding one that caller never saw. One
@@ -278,18 +282,31 @@ public sealed class WhoopClient(
         return await ExchangeAsync(form, "refresh_token", cancellationToken);
     }
 
-    /// <summary>Caller holds <see cref="gate"/>.</summary>
+    /// <summary>
+    /// Caller holds <see cref="gate"/>.
+    ///
+    /// Cancellable until the request goes out, and not after. Sending it spends
+    /// the token or code inside it, so from then on the only usable refresh
+    /// token is the one in WHOOP's answer. A run cancelled between that answer
+    /// and the vault write, by a deploy or a scale-in, would throw it away and
+    /// strand the integration until someone re-authorizes. So the rest runs to
+    /// the end on a clock of its own.
+    /// </summary>
     private async Task<WhoopTokenResult> ExchangeAsync(
         Dictionary<string, string> form,
         string grantType,
         CancellationToken cancellationToken)
     {
+        cancellationToken.ThrowIfCancellationRequested();
+
+        using var finishing = new CancellationTokenSource(ExchangeTimeout);
+
         using var content = new FormUrlEncodedContent(form);
-        using var response = await http.PostAsync(TokenEndpoint, content, cancellationToken);
+        using var response = await http.PostAsync(TokenEndpoint, content, finishing.Token);
 
         if (!response.IsSuccessStatusCode)
         {
-            var body = await response.Content.ReadAsStringAsync(cancellationToken);
+            var body = await response.Content.ReadAsStringAsync(finishing.Token);
 
             // The body is WHOOP's error description ("invalid_grant" and such);
             // the request carried the secrets, the response does not.
@@ -302,13 +319,14 @@ public sealed class WhoopClient(
             throw new WhoopAuthException(
                 $"WHOOP {grantType} grant failed with {(int)response.StatusCode}.",
                 response.StatusCode,
-                Truncate(body));
+                Truncate(body),
+                duringGrant: true);
         }
 
         WhoopTokenResponse token;
         try
         {
-            token = await response.Content.ReadFromJsonAsync<WhoopTokenResponse>(cancellationToken)
+            token = await response.Content.ReadFromJsonAsync<WhoopTokenResponse>(finishing.Token)
                 ?? throw new WhoopAuthException(
                     "WHOOP token endpoint returned an empty body.", response.StatusCode);
         }
@@ -326,7 +344,7 @@ public sealed class WhoopClient(
         {
             try
             {
-                await secrets.SetRefreshTokenAsync(rotated, cancellationToken);
+                await secrets.SetRefreshTokenAsync(rotated, finishing.Token);
                 stored = true;
             }
             catch (Exception ex)
