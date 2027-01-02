@@ -13,21 +13,6 @@ output "nsg_id" {
   value       = azurerm_network_security_group.nygdev.id
 }
 
-output "vm_name" {
-  description = "Name of the virtual machine"
-  value       = azurerm_linux_virtual_machine.rpg.name
-}
-
-output "vm_private_ip" {
-  description = "Private IP address of the VM"
-  value       = azurerm_network_interface.vm.private_ip_address
-}
-
-output "vm_id" {
-  description = "ID of the virtual machine"
-  value       = azurerm_linux_virtual_machine.rpg.id
-}
-
 output "consumption_resource_group_name" {
   description = "Name of the consumption resource group"
   value       = azurerm_resource_group.consumption.name

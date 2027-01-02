@@ -98,8 +98,7 @@ jobs:
         run: |
           terraform plan -input=false -out=tfplan \
             -var="home_ip=$HOME_IP" \
-            -var="ssh_public_key=$SSH_PUBLIC_KEY" \
-            -var="admin_username=${{ secrets.AZURE_VM_USERNAME }}"
+            -var="ssh_public_key=$SSH_PUBLIC_KEY"
 
       - name: 'Stop if the plan destroys anything'
         if: ${{ !inputs.allow_destroy }}
