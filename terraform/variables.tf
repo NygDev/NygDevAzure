@@ -11,7 +11,7 @@ variable "location" {
 }
 
 variable "home_ip" {
-  description = "Home IP address for NSG rules"
+  description = "Home IP address, let through the SQL server's firewall"
   type        = string
   sensitive   = true
 }
@@ -20,12 +20,6 @@ variable "ssh_public_key" {
   description = "SSH public key stored as nygdev-ed25519"
   type        = string
   sensitive   = true
-}
-
-variable "network_resource_group" {
-  description = "Resource group containing network resources"
-  type        = string
-  default     = "rg-nygdev-network"
 }
 
 variable "db_resource_group" {

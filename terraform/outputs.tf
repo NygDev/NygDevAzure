@@ -1,18 +1,3 @@
-output "vnet_id" {
-  description = "ID of the virtual network"
-  value       = azurerm_virtual_network.nygdev.id
-}
-
-output "subnet_id" {
-  description = "ID of the RPG subnet"
-  value       = azurerm_subnet.rpg.id
-}
-
-output "nsg_id" {
-  description = "ID of the network security group"
-  value       = azurerm_network_security_group.nygdev.id
-}
-
 output "consumption_resource_group_name" {
   description = "Name of the consumption resource group"
   value       = azurerm_resource_group.consumption.name
