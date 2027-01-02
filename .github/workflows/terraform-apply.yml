@@ -30,6 +30,7 @@ jobs:
       TF_VAR_entra_owner_objectid: ${{ secrets.ENTRA_OWNER_OBJECTID }}
       TF_VAR_subscription_id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
       TF_VAR_tenant_id: ${{ secrets.AZURE_TENANT_ID }}
+      TF_VAR_admin_username: ${{ secrets.AZURE_VM_USERNAME }}
     steps:
       - uses: actions/checkout@v7
 
@@ -48,14 +49,16 @@ jobs:
           terraform_wrapper: false
 
       - name: 'Retrieve Home IP from Key Vault'
+        env:
+          KEYVAULT_NAME: ${{ secrets.AZURE_KEYVAULT_NAME }}
         run: |
           HOME_IP=$(az keyvault secret show \
-            --vault-name ${{ secrets.AZURE_KEYVAULT_NAME }} \
+            --vault-name "$KEYVAULT_NAME" \
             --name HomeIP \
             --query value \
             --output tsv)
           echo "::add-mask::$HOME_IP"
-          echo "HOME_IP=$HOME_IP" >> $GITHUB_ENV
+          echo "TF_VAR_home_ip=$HOME_IP" >> "$GITHUB_ENV"
 
       - name: 'Retrieve SSH Public Key'
         run: |
@@ -64,9 +67,11 @@ jobs:
             --name nygdev-ed25519 \
             --query publicKey \
             --output tsv)
-          echo "SSH_PUBLIC_KEY<<EOF" >> $GITHUB_ENV
-          echo "$SSH_KEY" >> $GITHUB_ENV
-          echo "EOF" >> $GITHUB_ENV
+          {
+            echo "TF_VAR_ssh_public_key<<EOF"
+            echo "$SSH_KEY"
+            echo "EOF"
+          } >> "$GITHUB_ENV"
 
       # The two gym blobs are uploaded gzipped (see terraform/cdn.tf). The
       # readable JSON in gym/ is the source of truth; this makes the copy
@@ -85,7 +90,7 @@ jobs:
       # records its checksum.
       - name: 'Terraform Init'
         working-directory: terraform
-        run: terraform init
+        run: terraform init -input=false
 
       # Planned and applied in two steps so the plan can be checked in between.
       # Nothing pins the provider, and a release can decide on its own that a
@@ -95,11 +100,7 @@ jobs:
       # with allow_destroy ticked. Anything else applies unattended, as before.
       - name: 'Terraform Plan'
         working-directory: terraform
-        run: |
-          terraform plan -input=false -out=tfplan \
-            -var="home_ip=$HOME_IP" \
-            -var="ssh_public_key=$SSH_PUBLIC_KEY" \
-            -var="admin_username=${{ secrets.AZURE_VM_USERNAME }}"
+        run: terraform plan -input=false -out=tfplan
 
       - name: 'Stop if the plan destroys anything'
         if: ${{ !inputs.allow_destroy }}
