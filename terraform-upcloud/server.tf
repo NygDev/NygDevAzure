@@ -1,5 +1,6 @@
 resource "upcloud_server" "debian-1cpu-4gb-no-svg1" {
-  firewall = false
+  # Filters by the rules in firewall.tf.
+  firewall = true
   hostname = "debian-1cpu-4gb-no-svg1"
   title    = "debian-1cpu-4gb-no-svg1"
   zone     = "no-svg1"
@@ -24,7 +25,6 @@ resource "upcloud_server" "debian-1cpu-4gb-no-svg1" {
     type              = "utility"
   }
 
-  # Reachable from the whole internet, as the firewall is off.
   network_interface {
     ip_address_family = "IPv6"
     type              = "public"
