@@ -110,7 +110,7 @@ public sealed class SessionCountTests(CosmosFixture cosmos) : IClassFixture<Cosm
     {
         var mesoId = await NewBlockAsync();
         var sessionId = (await StartAsync(mesoId, Day, "Bench Press")).Session!.Id;
-        await LogSetDirectlyAsync(mesoId, Day, "Bench Press");
+        await LogSetAsync(sessionId);
 
         var session = await Store.SubmitAsync(objectId, sessionId, default);
 
@@ -151,7 +151,7 @@ public sealed class SessionCountTests(CosmosFixture cosmos) : IClassFixture<Cosm
         // The set lands between the delete's read and its batch, so the first
         // batch fails its ETag and the delete has to read and try again.
         var retried = false;
-        cosmos.Interceptor.Before(Interceptor.IsBatch, () => LogSetDirectlyAsync(mesoId, Day, "Bench Press"));
+        cosmos.Interceptor.Before(Interceptor.IsBatch, () => LogSetAsync(sessionId));
         cosmos.Interceptor.Before(Interceptor.IsBatch, () => Task.FromResult(retried = true));
 
         Assert.True(await Store.DeleteSessionAsync(objectId, sessionId, default));
@@ -191,7 +191,7 @@ public sealed class SessionCountTests(CosmosFixture cosmos) : IClassFixture<Cosm
     {
         var mesoId = await NewBlockAsync();
         var sessionId = (await StartAsync(mesoId, Day, "Bench Press", "Squat")).Session!.Id;
-        await LogSetDirectlyAsync(mesoId, Day, "Bench Press", "Squat");
+        await LogSetAsync(sessionId);
         await Store.SubmitAsync(objectId, sessionId, default);
 
         await Store.EditSetAsync(objectId, sessionId, 0, 0, "Bench Press", 1, new WorkSet(102.5, 5, 8), default);
@@ -410,31 +410,11 @@ public sealed class SessionCountTests(CosmosFixture cosmos) : IClassFixture<Cosm
             entries = Array.Empty<object>(),
         }));
 
-    /// <summary>
-    /// A draft with one set logged on its first exercise, written whole.
-    ///
-    /// Stands in for <see cref="GymStore.AppendSetAsync"/>, whose filter
-    /// predicate — <c>ARRAY_LENGTH(c.entries[0].sets)</c> — the vNext emulator
-    /// refuses with a 400 that real Cosmos does not. What these tests need from
-    /// a set-tap is what it does to the document and its ETag, and this does
-    /// the same.
-    /// </summary>
-    private Task LogSetDirectlyAsync(string mesoId, DateOnly date, params string[] exercises) =>
-        cosmos.UpsertRawAsync(objectId, JsonSerializer.Serialize(new
-        {
-            id = GymSessionId(date),
-            objectId,
-            type = "session",
-            mesoId,
-            week = 1,
-            dayIndex = 0,
-            status = GymSession.Draft,
-            entries = exercises.Select((name, index) => new
-            {
-                exerciseName = name,
-                sets = index == 0 ? new object[] { new { weightKg = 100, reps = 5 } } : [],
-            }),
-        }));
+    /// <summary>Logs the first set of the session's first exercise.</summary>
+    private async Task LogSetAsync(string sessionId) =>
+        Assert.Equal(
+            PatchOutcome.Applied,
+            await Store.AppendSetAsync(objectId, sessionId, 0, 0, new WorkSet(100, 5, null), default));
 
     private async Task<(int Sessions, int Submitted)> ListedCountsAsync(string mesoId)
     {

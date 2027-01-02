@@ -23,9 +23,9 @@ namespace ApiFunctionApp.Running;
 ///
 /// Rebuilding this often is safe because the build is a pure function of the
 /// stored runs and the day it is bounded by: a slot that finds no new run
-/// republishes byte-for-byte what is already there. The published blob carries
-/// a five-minute Cache-Control, so every rebuild is visible to the page well
-/// before the next one.
+/// republishes the same charts under a newer <c>generatedAt</c>. The published
+/// blob carries a five-minute Cache-Control, so every rebuild is visible to
+/// the page well before the next one.
 /// </summary>
 public class RunningDashboardTimer(
     RunningDashboardBuilder dashboard,

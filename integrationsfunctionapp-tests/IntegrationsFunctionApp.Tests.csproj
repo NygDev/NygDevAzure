@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Unit tests for the parts of the integrations app that need neither WHOOP
+       nor Azure: the token rotation against fakes of both, the OAuth state, and
+       the chart arithmetic. A sibling of the app rather than a folder inside
+       it, and on the same test platform, for the reasons given in
+       apifunctionapp-tests/ApiFunctionApp.Tests.csproj. -->
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <IsPackable>false</IsPackable>
+    <OutputType>Exe</OutputType>
+    <InvariantGlobalization>true</InvariantGlobalization>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="xunit.v3" Version="*" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../integrationsfunctionapp/IntegrationsFunctionApp.csproj" />
+  </ItemGroup>
+
+</Project>

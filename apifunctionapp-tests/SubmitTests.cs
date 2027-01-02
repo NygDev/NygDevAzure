@@ -1,8 +1,6 @@
-using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using ApiFunctionApp.Gym;
-using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Logging.Abstractions;
 using Xunit;
@@ -65,12 +63,7 @@ public sealed class SubmitTests(CosmosFixture cosmos) : IClassFixture<CosmosFixt
     private async Task<string> NewBlockAsync() =>
         (await Store.CreateMesocycleAsync(objectId, "Test block", 8, [new MesoDay(0, "Upper", [])], default)).Id;
 
-    /// <summary>
-    /// A draft on day 0 of week 1 with one set logged in it. Started through
-    /// the store, so the block counts it; the set is written into the document
-    /// rather than through <see cref="GymStore.AppendSetAsync"/>, whose filter
-    /// predicate the vNext emulator has refused (see README.md).
-    /// </summary>
+    /// <summary>A draft on day 0 of week 1 with one set logged in it.</summary>
     private async Task<string> LoggedSessionAsync(string mesoId)
     {
         var created = await Store.CreateSessionAsync(
@@ -83,10 +76,10 @@ public sealed class SubmitTests(CosmosFixture cosmos) : IClassFixture<CosmosFixt
             default);
 
         var sessionId = created.Session!.Id;
-        var session = JsonNode.Parse((await cosmos.ReadRawAsync(objectId, sessionId))!)!.AsObject();
 
-        session["entries"]![0]!["sets"] = new JsonArray(new JsonObject { ["weightKg"] = 60, ["reps"] = 8 });
-        await cosmos.UpsertRawAsync(objectId, session.ToJsonString());
+        Assert.Equal(
+            PatchOutcome.Applied,
+            await Store.AppendSetAsync(objectId, sessionId, 0, 0, new WorkSet(60, 8, null), default));
 
         return sessionId;
     }
@@ -99,24 +92,10 @@ public sealed class SubmitTests(CosmosFixture cosmos) : IClassFixture<CosmosFixt
     {
         var functions = new GymWorkouts(Store, NullLogger<GymWorkouts>.Instance);
 
-        var result = await functions.Submit(SignedInRequest(), sessionId, default);
+        var result = await functions.Submit(SignedIn.Request(objectId), sessionId, default);
 
         var ok = Assert.IsType<OkObjectResult>(result);
 
         return JsonSerializer.SerializeToElement(ok.Value);
-    }
-
-    /// <summary>
-    /// A request carrying the principal Easy Auth would have built: the same
-    /// header, with this test's partition as the object id.
-    /// </summary>
-    private HttpRequest SignedInRequest()
-    {
-        var principal = JsonSerializer.Serialize(new { claims = new[] { new { typ = "oid", val = objectId } } });
-        var context = new DefaultHttpContext();
-
-        context.Request.Headers["X-MS-CLIENT-PRINCIPAL"] = Convert.ToBase64String(Encoding.UTF8.GetBytes(principal));
-
-        return context.Request;
     }
 }

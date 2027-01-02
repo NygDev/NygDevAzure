@@ -68,7 +68,7 @@ resource "azurerm_static_web_app" "nygdevgym" {
 # Easy Auth on the api app checks the appid claim, so a planner with a
 # registration of its own would be turned away with a 403. What that costs is
 # two more manual Entra entries — this app's origin has to join the SPA redirect
-# URI list, which is why gymlog_spa_redirect_uri now prints four values.
+# URI list, which is why gymlog_spa_redirect_uri prints both apps' addresses.
 resource "azurerm_static_web_app" "nygdevgymbro" {
   name                = "nygdevgymbro"
   resource_group_name = var.web_resource_group

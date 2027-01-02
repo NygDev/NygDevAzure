@@ -346,7 +346,17 @@ internal static class GymRequests
             return false;
         }
 
-        var read = new List<SavedGym>();
+        // Counted before anything in it is read, as TryReadStringList does and
+        // for the same reason: the duplicate check below is quadratic.
+        var count = property.GetArrayLength();
+
+        if (count > GymLimits.MaxGyms)
+        {
+            error = $"'gyms' has {count} entries, over the {GymLimits.MaxGyms} allowed.";
+            return false;
+        }
+
+        var read = new List<SavedGym>(count);
 
         foreach (var element in property.EnumerateArray())
         {
@@ -393,12 +403,6 @@ internal static class GymRequests
             read.Add(new SavedGym(name, kit));
         }
 
-        if (read.Count > GymLimits.MaxGyms)
-        {
-            error = $"'gyms' has {read.Count} entries, over the {GymLimits.MaxGyms} allowed.";
-            return false;
-        }
-
         gyms = read;
         error = string.Empty;
         return true;
@@ -428,7 +432,16 @@ internal static class GymRequests
             return false;
         }
 
-        var read = new List<SwapPreference>();
+        // Counted first, as the gyms are above.
+        var count = property.GetArrayLength();
+
+        if (count > GymLimits.MaxSwapLists)
+        {
+            error = $"'swaps' has {count} exercises, over the {GymLimits.MaxSwapLists} allowed.";
+            return false;
+        }
+
+        var read = new List<SwapPreference>(count);
 
         foreach (var element in property.EnumerateArray())
         {
@@ -480,12 +493,6 @@ internal static class GymRequests
             }
 
             read.Add(new SwapPreference(name, to));
-        }
-
-        if (read.Count > GymLimits.MaxSwapLists)
-        {
-            error = $"'swaps' has {read.Count} exercises, over the {GymLimits.MaxSwapLists} allowed.";
-            return false;
         }
 
         swaps = read;
@@ -1236,10 +1243,11 @@ internal static class GymJson
     /// muscle twice was meant to name a different one.
     ///
     /// <paramref name="whyShort"/> finishes the over-length error for a list
-    /// whose limit has a reason worth giving. Three lists come through here —
-    /// an exercise's muscles, the starred exercises and a freestanding start's
-    /// seed — and the limit means something different to each, so the reason
-    /// is the caller's to give rather than this method's to assume.
+    /// whose limit has a reason worth giving. Every list of names or words
+    /// comes through here — an exercise's muscles, a gym's kit, the starred
+    /// exercises, a freestanding start's seed — and the limit means something
+    /// different to each, so the reason is the caller's to give rather than
+    /// this method's to assume.
     /// </summary>
     public static bool TryReadStringList(
         JsonElement body,

@@ -1,7 +1,5 @@
-using System.Text;
 using System.Text.Json;
 using ApiFunctionApp.Gym;
-using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Logging.Abstractions;
 using Xunit;
@@ -140,13 +138,19 @@ public sealed class CreateRetryTests(CosmosFixture cosmos) : IClassFixture<Cosmo
     private async Task<ObjectResult> CreateBlockAsync(string? id) =>
         Assert.IsType<ObjectResult>(
             await new GymMesocycles(Store, NullLogger<GymMesocycles>.Instance)
-                .Create(Request(new { id, name = "Block", weeks = 5, days = new[] { "Upper", "Lower" } }), default));
+                .Create(
+                    SignedIn.Request(
+                        objectId,
+                        new { id, name = "Block", weeks = 5, days = new[] { "Upper", "Lower" } }),
+                    default));
 
     private async Task<ObjectResult> SaveTemplateAsync(string? id) =>
         Assert.IsType<ObjectResult>(
             await new GymTemplates(Store, NullLogger<GymTemplates>.Instance)
                 .Create(
-                    Request(new { id, name = "Push", plan = new[] { new { exerciseName = "Bench Press", sets = 4 } } }),
+                    SignedIn.Request(
+                        objectId,
+                        new { id, name = "Push", plan = new[] { new { exerciseName = "Bench Press", sets = 4 } } }),
                     default));
 
     private static string CreatedId(ObjectResult result, string property)
@@ -157,17 +161,6 @@ public sealed class CreateRetryTests(CosmosFixture cosmos) : IClassFixture<Cosmo
             .GetProperty(property)
             .GetProperty("id")
             .GetString()!;
-    }
-
-    private HttpRequest Request(object body)
-    {
-        var principal = JsonSerializer.Serialize(new { claims = new[] { new { typ = "oid", val = objectId } } });
-        var context = new DefaultHttpContext();
-
-        context.Request.Headers["X-MS-CLIENT-PRINCIPAL"] = Convert.ToBase64String(Encoding.UTF8.GetBytes(principal));
-        context.Request.Body = new MemoryStream(JsonSerializer.SerializeToUtf8Bytes(body));
-
-        return context.Request;
     }
 
     /// <summary>
