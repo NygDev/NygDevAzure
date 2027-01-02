@@ -34,7 +34,8 @@ resource "azurerm_key_vault" "nygdev" {
   tags = local.common_tags
 }
 
-# Stored copy of the VM admin public key (reuses the same key var as the VM)
+# The public key of the Azure VM's admin account. The VM is gone; this stays
+# because terraform-apply.yml reads its value back from here.
 resource "azurerm_ssh_public_key" "nygdev" {
   name                = "nygdev-ed25519"
   location            = var.location
