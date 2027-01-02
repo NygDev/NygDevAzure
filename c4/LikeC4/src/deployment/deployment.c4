@@ -79,7 +79,7 @@ deployment {
       }
 
       funcStorage = blob-storage 'nygdevfunc' {
-        description 'Deployment packages — the azadmin-deploy, api-deploy and integrations-deploy containers'
+        description 'Deployment packages — the azadmin-deploy, api-deploy, integrations-deploy and house-deploy containers'
       }
 
       appInsights = monitoring 'appi-nygdev-consumption' {
@@ -140,7 +140,7 @@ deployment {
       }
 
       houseSite = static-site 'nygdevhouse' {
-        description 'Serves the default azurestaticapps.net hostname; no custom domain yet'
+        description 'Serves hus.nygard.dev'
         webHouse = instanceOf house
       }
 

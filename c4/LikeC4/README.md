@@ -1,7 +1,7 @@
 # NygDev Azure — LikeC4 model
 
 The architecture of the NygDevAzure estate as plain text, rendered as a browsable
-site. Derived from `terraform/`, `.github/workflows/` and the two function apps in
+site. Derived from `terraform/`, `.github/workflows/` and the three function apps in
 this repository.
 
 ## Usage
@@ -19,6 +19,9 @@ This model is published by `.github/workflows/deploy-likec4.yml`: a push to mast
 touching `c4/LikeC4/**` runs `likec4 validate`, then `likec4 build`, then uploads
 `dist/` to the `$web` container of the `nygdevcdn` storage account.
 
+`terraform-upcloud/` and its workflow are left out. They make one server outside
+Azure that nothing here talks to.
+
 ## How it is organised
 
 The estate is small and the model is arranged around what a reader actually comes
@@ -34,7 +37,7 @@ comment on the exclusion saying where it went.
 src/
   _spec.c4              element kinds, their colours, and the tags
   model.c4              what runs, and what talks to what
-  delivery.c4           the repo, the seven workflows, and the OIDC identity
+  delivery.c4           the repo, its workflows, and the OIDC identity
   logger.c4             the stations inside the logger and the API a set passes through
   views/
     landscape.c4        the whole estate — logical, then deployed
