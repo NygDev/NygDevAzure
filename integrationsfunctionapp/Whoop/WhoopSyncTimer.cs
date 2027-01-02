@@ -12,12 +12,12 @@ namespace ApiFunctionApp.Whoop;
 /// anything reads it, and the seven-day refresh window means a day this misses
 /// is picked up by the next run rather than lost.
 ///
-/// Repeating it costs nothing and cannot compound: an incremental run re-reads
-/// the same seven days from scratch and upserts each record on its own id, so
-/// a run that finds nothing new writes the same documents back. What the extra
-/// runs buy is WHOOP's own lateness — a sleep scored after you wake, a workout
-/// that arrives PENDING_SCORE and is scored a few minutes later — reaching
-/// Cosmos in hours rather than waiting for tomorrow.
+/// Repeating it costs next to nothing and cannot compound: an incremental run
+/// re-reads the same seven days from scratch, keyed on each record's own id,
+/// and skips the write for any record WHOOP has not changed since. What the
+/// extra runs buy is WHOOP's own lateness — a sleep scored after you wake, a
+/// workout that arrives PENDING_SCORE and is scored a few minutes later —
+/// reaching Cosmos in hours rather than waiting for tomorrow.
 ///
 /// Storing is all it does. The marathon dashboard built from these workouts is
 /// rebuilt by <see cref="Running.RunningDashboardTimer"/> a quarter of an hour later,

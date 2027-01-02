@@ -128,8 +128,6 @@ public sealed record RunningWorkout
 
     public int? AverageHeartRate { get; init; }
 
-    public int? MaxHeartRate { get; init; }
-
     public required ZoneDurations Zones { get; init; }
 
     public required RunType Type { get; init; }
@@ -227,7 +225,6 @@ public sealed record RunningWorkout
             DistanceKm = distanceKm,
             Duration = duration,
             AverageHeartRate = ReadInt(score, "average_heart_rate"),
-            MaxHeartRate = ReadInt(score, "max_heart_rate"),
             Zones = zones,
             Type = RunTypes.Classify(duration, distanceKm, zones),
         };

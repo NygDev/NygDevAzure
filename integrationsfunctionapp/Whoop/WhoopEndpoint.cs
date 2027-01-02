@@ -7,7 +7,7 @@ using Microsoft.Extensions.Logging;
 namespace ApiFunctionApp.Whoop;
 
 /// <summary>
-/// Shared failure handling for the three WHOOP endpoints.
+/// Shared failure handling for the four WHOOP endpoints.
 ///
 /// Two things can go wrong before a single WHOOP call is made — the app
 /// settings are missing, or the vault will not hand over the secrets — and
